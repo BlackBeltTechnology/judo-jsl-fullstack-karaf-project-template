@@ -22,7 +22,12 @@
         <node-version>{{# if nodeVersion }}{{ nodeVersion }}{{ else }}18.16.0{{/ if}}</node-version>
         <pnpm-version>{{# if pnpmVersion }}{{ pnpmVersion }}{{ else }}8.6.1{{/ if}}</pnpm-version>
 
-        <node-install-dir>${maven.multiModuleProjectDirectory}/.nodejs</node-install-dir>
+        <!--
+            Own Node/pnpm install, separate from frontend-react (${maven.multiModuleProjectDirectory}/.nodejs):
+            the two use different Node/pnpm versions, and in a parallel build (-T) one module would overwrite
+            the other's binaries mid-build (frontend `tsgo` then ran on Node 18.16 and failed). See JNG-6459.
+        -->
+        <node-install-dir>${maven.multiModuleProjectDirectory}/.nodejs/e2e</node-install-dir>
 
         {{> e2e/pom.xml.properties-definition.fragment.hbs }}
     </properties>
