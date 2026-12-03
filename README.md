@@ -113,8 +113,8 @@ Add this to your project's `pom.xml` to generate a complete project skeleton:
                     <modelVersion>${project.version}</modelVersion>
                     <sqlDialects>hsqldb</sqlDialects>
                     <frontendType>react</frontendType>
-                    <nodeVersion>18.16.0</nodeVersion>
-                    <pnpmVersion>8.6.1</pnpmVersion>
+                    <nodeVersion>24.13.1</nodeVersion>
+                    <pnpmVersion>10.15.0</pnpmVersion>
                     <!-- ... additional parameters ... -->
                 </templateParameters>
             </configuration>
