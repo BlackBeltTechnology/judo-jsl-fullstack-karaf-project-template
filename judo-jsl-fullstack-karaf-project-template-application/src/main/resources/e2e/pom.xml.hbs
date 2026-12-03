@@ -19,13 +19,13 @@
         <judo-ui-e2e-template-version>{{ judoUiE2eTemplateVersion }}</judo-ui-e2e-template-version>
 
 
-        <node-version>{{# if nodeVersion }}{{ nodeVersion }}{{ else }}18.16.0{{/ if}}</node-version>
-        <pnpm-version>{{# if pnpmVersion }}{{ pnpmVersion }}{{ else }}8.6.1{{/ if}}</pnpm-version>
+        <node-version>{{# if nodeVersion }}{{ nodeVersion }}{{ else }}24.13.1{{/ if}}</node-version>
+        <pnpm-version>{{# if pnpmVersion }}{{ pnpmVersion }}{{ else }}10.15.0{{/ if}}</pnpm-version>
 
         <!--
             Own Node/pnpm install, separate from frontend-react (${maven.multiModuleProjectDirectory}/.nodejs):
-            the two use different Node/pnpm versions, and in a parallel build (-T) one module would overwrite
-            the other's binaries mid-build (frontend `tsgo` then ran on Node 18.16 and failed). See JNG-6459.
+            in a parallel build (-T) a shared directory lets one module replace the other's binaries mid-build
+            (e.g. when nodeVersion/pnpmVersion differ per module, or during a concurrent first install). See JNG-6459.
         -->
         <node-install-dir>${maven.multiModuleProjectDirectory}/.nodejs/e2e</node-install-dir>
 
