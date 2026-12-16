@@ -59,7 +59,16 @@ USAGE: judo.sh COMMANDS... [OPTIONS...]
                                                java_compiler = ejc | javac. Which compuler can be used, default is ejc
     stop                                    Stop application, postgresql and keycloak. (if running)
     status                                  Print status of containers
+    version                                 Print the project version (nothing else on stdout), from any directory.
 
+
+ENVIRONMENT:
+    JUDO_MVN=mvnd                           Use the Maven daemon instead of the project's Maven wrapper ./mvnw (the default).
+                                            JUDO_MVN accepts only mvnd (mvnd, mvnd.cmd or mvnd.exe, also with a path such as
+                                            /opt/mvnd/bin/mvnd); an empty value counts as unset, anything else is rejected.
+                                            The daemon uses its own embedded Maven, not the mavenVersion of the wrapper.
+    JUDO_SDKMAN=0                           Do not call sdkman at all (the JDK and the daemon come from the environment).
+                                            Otherwise sdkman applies the project's .sdkmanrc (JDK, daemon) from the project root.
 
 EXAMPLES:
     ./judo.sh prune -f                      Clear untracked data in application/frontend if opening modeling project freezes in designer.
@@ -125,6 +134,7 @@ parse_command_args () {
             schema-upgrade)                 currentcommand="schema-upgrade"; schemaUpgrade=1; shift 1;;
             stop)                           currentcommand="stop"; stop=1; shift 1;;
             status)                         currentcommand="status"; status=1; shift 1;;
+            version)                        currentcommand="version"; versionOnly=1; shift 1;;
             *)
                 if [ -z "${currentcommand}" ]; then
                     echo "Unrecognized option: $1"
@@ -135,7 +145,7 @@ parse_command_args () {
         esac
 
         if [ $# -eq 0 ]; then :
-        elif [[ $1 =~ ^(env|clean|prune|update|generate|generate-root|dump|import|build|reckless|start|stop|status|schema-upgrade)$ ]]; then :
+        elif [[ $1 =~ ^(env|clean|prune|update|generate|generate-root|dump|import|build|reckless|start|stop|status|schema-upgrade|version)$ ]]; then :
         elif [ "${currentcommand}" == "update" ]; then
             case "$1" in
                 -i | --ignore-checksum)         ignoreUpdateChecksum=1; shift 1;;
@@ -349,7 +359,7 @@ dump_postgresql () {
 }
 
 upgrade_postgresql_schema () {
-    mvnd judo-rdbms-schema:apply \
+    "$MVN" judo-rdbms-schema:apply \
     ${mavenVersionArg} \
     -DjdbcUrl=jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:-5432}/${schema_name} \
     -DdbType=postgresql \
@@ -358,11 +368,6 @@ upgrade_postgresql_schema () {
     -DschemaIgnoreModelDependency=true \
     -DupdateModel=${SCHEMA_DIR}/model/target/generated-resources/model/${schema_name}-rdbms_postgresql.model \
     -f ${SCHEMA_DIR}/schema || exit
-}
-
-install_maven_wrapper () {
-    mvn wrapper:wrapper -Dmaven=3.8.6 || exit
-    sed $(get_sed_edit_option) 's/https:\/\/nexus\.judo\.technology\/repository\/maven-judong\//https:\/\/repo\.maven\.apache\.org\/maven2\//; s/https\:\/\//####/; s/\/\//\//; s/####/https\:\/\//' ${MODEL_DIR}/.mvn/wrapper/maven-wrapper.properties
 }
 
 prune_application () {
@@ -608,7 +613,8 @@ start_karaf () {
     if [ $watchBundles -eq 0 ]; then
         export JUDO_PLATFORM_BUNDLE_WATCHER=false
     fi
-    local VERSION_NUMBER=$(mvn org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout)
+    local VERSION_NUMBER
+    VERSION_NUMBER=$(project_version) || exit 1
 
     if [ -f ${MODEL_DIR}/judo-karaf.env ]; then
         source ${MODEL_DIR}/judo-karaf.env
@@ -675,7 +681,7 @@ install_bundles () {
     local modulenames=$(calculate_modules 1 1 1 1 1)
     modulenames=$(append "${modulenames}" "${frontend_modulenames}")
     echo "Module names: $modulenames"
-    mvnd build-helper:attach-artifact@attach-artifacts bundle:bundle install:install -f ${APP_DIR} -DskipModels=true -pl ${modulenames} ${mavenVersionArg}
+    "$MVN" build-helper:attach-artifact@attach-artifacts bundle:bundle install:install -f ${APP_DIR} -DskipModels=true -pl ${modulenames} ${mavenVersionArg}
 }
 
 # Args:
@@ -799,7 +805,8 @@ get_compose_envs () {
 load_application_image () {
     local arch=$(get_arch)
 
-    local PROJECT_VERSION=$(mvn org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -q -DforceStdout -f ${MODEL_DIR})
+    local PROJECT_VERSION
+    PROJECT_VERSION=$(project_version) || exit 1
     docker load --input ${APP_DIR}/docker/target/${app_name}-application-${PROJECT_VERSION}_docker_image_${arch}.tar || exit
 }
 
@@ -833,7 +840,7 @@ build () {
         	-DskipSchemaCli=true \
         	-DskipKarafFeature=true"
     else
-        mvnd --purge --stop
+        stop_maven_daemon
         if [ $buildKaraf -eq 1 ]; then
             if [ $karaf -eq 1 ]; then
                 stop_karaf $KARAF_PORT $KARAF_DIR
@@ -848,11 +855,11 @@ build () {
         	-DskipPrepareNodeJS"
     fi
     if [ $buildBackend -eq 0 -a $buildFrontend -eq 1 ]; then
-        mvnd install -f ${APP_DIR}/frontend-react $args $mavenVersionArg || exit
+        "$MVN" install -f ${APP_DIR}/frontend-react $args $mavenVersionArg || exit
     elif [ $buildBackend -eq 1 -a $buildAppModule -eq 1 ]; then
         local modulenames=$(calculate_modules 0 0 1 0 {{# if (shouldGenerateInterceptorModule) }} 1{{/ if }})
         echo "Module names: $modulenames"
-        mvnd install -f ${APP_DIR} -pl ${modulenames} $args $mavenVersionArg|| exit
+        "$MVN" install -f ${APP_DIR} -pl ${modulenames} $args $mavenVersionArg|| exit
     elif [ $buildBackend -eq 1 ]; then
 #        if [ $buildParallel -eq 1 ]; then
 #            args="$args -T 1C";
@@ -875,7 +882,7 @@ build () {
         if [ $schemaCliBuilding -eq 0 ]; then
             args="$args -DskipSchemaCli"
         fi
-        mvnd $goal -f $MODEL_DIR $args || exit
+        "$MVN" $goal -f $MODEL_DIR $args || exit
     fi
     if [ $reckless -eq 1 ]; then
 	    if [ $schemaUpgrade -eq 1 ]; then
@@ -904,29 +911,92 @@ start_local_env () {
     fi
 }
 
+# JUDO_MVN: unset or empty selects the project's Maven wrapper (./mvnw, the default). The only other accepted value
+# names the Maven daemon by file name (mvnd, mvnd.cmd or mvnd.exe, also with a path); anything else is rejected
+# before anything else runs. Helper invocations (version, gitignore refresh) always use ./mvnw.
+resolve_maven () {
+    MVN="$PROJECT_ROOT/mvnw"
+    MVN_IS_MVND=0
+    if [ -n "${JUDO_MVN:-}" ]; then
+        case "${JUDO_MVN##*[/\\]}" in
+            mvnd | mvnd.cmd | mvnd.exe)
+                MVN="$JUDO_MVN"
+                MVN_IS_MVND=1
+                echo "Maven daemon selected through JUDO_MVN: $JUDO_MVN (it uses its own embedded Maven, not the project's mvnw)" >&2
+                ;;
+            *)
+                echo "JUDO_MVN must name mvnd (file name mvnd, mvnd.cmd or mvnd.exe, also with a path), got: $JUDO_MVN" >&2
+                echo "Unset JUDO_MVN, or leave it empty, to build with the project's ./mvnw." >&2
+                exit 22
+                ;;
+        esac
+    fi
+}
+
+# The Maven daemon is stopped and purged in mvnd mode only; ./mvnw has no daemon.
+stop_maven_daemon () {
+    if [ $MVN_IS_MVND -eq 1 ]; then
+        "$MVN" --purge --stop
+    fi
+}
+
+# Prints the project version and nothing else on stdout, from any working directory, also while the wrapper downloads
+# Maven for the first time (its output stays off stdout). Always through the project's Maven wrapper.
+project_version () {
+    local output
+    output=$(MVNW_VERBOSE=false "$PROJECT_ROOT/mvnw" -q -B -f "${MODEL_DIR}/pom.xml" -DskipApplicationBuild \
+        org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -DforceStdout) || return 1
+    printf '%s\n' "${output##*$'\n'}"
+}
+
+# After generate-root the first Maven run still used the pom that was current when it started, so the gitignore
+# synchronisation of that run applied the previous exclusion list. The sync and the checksum of the regenerated pom run
+# once more here (non-recursive, no generation), so a changed exclusion list applies in the same command and the
+# checksum of .gitignore is not stale. Skipped without ./mvnw (for example after a rollback).
+refresh_root_gitignore () {
+    [ -f "$PROJECT_ROOT/mvnw" ] || return 0
+    local plugin=hu.blackbelt.judo.meta:judo-jsl-generator-maven-plugin
+    MVNW_VERBOSE=false "$PROJECT_ROOT/mvnw" -B -N -f "${MODEL_DIR}/pom.xml" -DgenerateRoot -DskipApplicationBuild \
+        ${plugin}:synchronizeGitignore@synchronize-root-gitignore \
+        ${plugin}:resetChecksum@reset-root-checksums \
+        ${plugin}:checksum@generate-root-checksum
+}
+
+# sdkman provides the JDK and the Maven daemon pinned in .sdkmanrc, never a Maven (that is ./mvnw). It is applied from the
+# project root; only missing candidates are installed. JUDO_SDKMAN=0 skips every sdkman call. Output goes to stderr.
 setup_sdkman () {
+    [ "${JUDO_SDKMAN:-}" = "0" ] && return 0
     source "$HOME/.sdkman/bin/sdkman-init.sh" &> /dev/null;
     if ! type sdk &> /dev/null; then
-        curl -s "https://get.sdkman.io" | bash
+        curl -s "https://get.sdkman.io" | bash >&2
         source "$HOME/.sdkman/bin/sdkman-init.sh" &> /dev/null;
-        sdk env install
     fi
-    sdk env
+    local previous_dir="$PWD"
+    cd "$PROJECT_ROOT" || return 1
+    sdk env >&2 || sdk env install >&2 || echo "sdkman could not apply the project's .sdkmanrc; continuing with the current environment." >&2
+    cd "$previous_dir" || return 1
+}
+
+# update: sdkman itself is refreshed from the project root, then the project's pins are applied again.
+sdkman_selfupdate () {
+    [ "${JUDO_SDKMAN:-}" = "0" ] && return 0
+    ( cd "$PROJECT_ROOT" && sdk selfupdate >&2 )
+    setup_sdkman
 }
 
 ## #####################################
 ## Processing arguments
 ## #####################################
-CURR_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+PROJECT_ROOT="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+CURR_DIR=$PROJECT_ROOT
 
-APP_DIR=$CURR_DIR/application
-MODEL_DIR=$CURR_DIR
+APP_DIR=$PROJECT_ROOT/application
+MODEL_DIR=$PROJECT_ROOT
 
 KARAF_DIR="${APP_DIR}/.karaf"
 
-setup_sdkman
-echo "Java home: $(get_java_home)"
-export JAVA_HOME=$(get_java_home)
+# JUDO_MVN is validated before anything else runs (before judo.properties or a profile is sourced, before sdkman or Maven).
+resolve_maven
 
 [ $# -eq 0 ] && print-help && exit 0
 
@@ -961,6 +1031,7 @@ ignoreGenerateChecksum=0
 ignoreBuildChecksum=0
 quickMode=0
 dockerBuilding=0
+versionOnly=0
 
 versionNumber="SNAPSHOT"
 extraMavenArgs=""
@@ -990,9 +1061,22 @@ fi
 MODEL_DIR=$(cd "$(dirname "${model_dir:-$MODEL_DIR}")"; pwd)/$(basename "${model_dir:-$MODEL_DIR}")
 SCHEMA_DIR=$(cd "$(dirname "${schema_dir:-$MODEL_DIR}")"; pwd)/$(basename "${schema_dir:-$MODEL_DIR}")
 
-echo "Schema name: ${schema_name} Directory: ${SCHEMA_DIR}"
+if [ "$MODEL_DIR" != "$PROJECT_ROOT" ]; then
+    echo "Warning: model_dir ($MODEL_DIR) differs from the project root ($PROJECT_ROOT); the project-local toolchain (mvnw, pnpmw, .sdkmanrc) is not supported for it." >&2
+fi
 
+echo "Schema name: ${schema_name} Directory: ${SCHEMA_DIR}" >&2
+
+# Arguments are checked before sdkman or Maven is touched
 parse_command_args
+setup_sdkman
+echo "Java home: $(get_java_home)" >&2
+export JAVA_HOME=$(get_java_home)
+
+if [ $versionOnly -eq 1 ]; then
+    project_version
+    exit $?
+fi
 
 if [ "$versionNumber" = "SNAPSHOT" ]; then
 	mavenVersionArg=""
@@ -1086,33 +1170,33 @@ if [ $clean -eq 1 ]; then
 fi
 
 if [ $update -eq 1 ]; then
-    sdk selfupdate
-    sdk env install
-    sdk env
-    mvnd --purge --stop
+    sdkman_selfupdate
+    stop_maven_daemon
     mvnargs="-DgenerateRoot -DskipApplicationBuild -DupdateJudoVersions=true"
     if [ $ignoreUpdateChecksum -eq 1 ]; then
         mvnargs="$mvnargs -DvalidateChecksum=false"
     fi
-    mvnd clean compile $mvnargs -f ${MODEL_DIR} -U ; exit $?
+    "$MVN" clean compile $mvnargs -f ${MODEL_DIR} -U ; exit $?
 fi
 
 if [ $generateRoot -eq 1 ]; then
-    mvnd --purge --stop
+    stop_maven_daemon
     mvnargs="-DgenerateRoot -DskipApplicationBuild"
     if [ $ignoreGenerateChecksum -eq 1 ]; then
         mvnargs="$mvnargs -DvalidateChecksum=false"
     fi
-    mvnd clean compile $mvnargs -f ${MODEL_DIR} -U ; exit $?
+    "$MVN" clean compile $mvnargs -f ${MODEL_DIR} -U || exit $?
+    refresh_root_gitignore
+    exit $?
 fi
 
 if [ $generate -eq 1 ]; then
-    mvnd --purge --stop
+    stop_maven_daemon
     mvnargs="-DgenerateApplication -DskipApplicationBuild"
     if [ $ignoreGenerateChecksum -eq 1 ]; then
         mvnargs="$mvnargs -DvalidateChecksum=false"
     fi
-    mvnd clean compile $mvnargs -f ${MODEL_DIR} || exit
+    "$MVN" clean compile $mvnargs -f ${MODEL_DIR} || exit
 fi
 
 if [ $build -eq 1 ]; then

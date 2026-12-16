@@ -11,12 +11,12 @@ The steps to follow are the following:
 == Test
 
 . make sure you have a working application/database running the old version
-* * in development an easy way is to checkout the "from" tag, then `mvn clean install` and `./run-offline-postgresql.sh`
+* * in development an easy way is to checkout the "from" tag, then `../../mvnw clean install` and `./run-offline-postgresql.sh`
 . stop the running application instance
 . back up the database
 . execute the migration
 . upgrade the application instance
-* e.g. `git checkout develop && mvn clean install -DskipDocker`
+* e.g. `git checkout develop && ../../mvnw clean install -DskipDocker`
 . start the application
 
 === If something goes wrong during execution
@@ -32,21 +32,21 @@ Auto generation execution migration scripts:
 
 [source,bash]
 ----
-mvn judo-rdbms-schema:apply -DjdbcUrl=jdbc:postgresql://localhost:5432/{{ lowerCase model.name }} -DdbType=postgresql -DdbUser={{ lowerCase model.name }} -DdbPassword={{ lowerCase model.name }}
+../../mvnw judo-rdbms-schema:apply -DjdbcUrl=jdbc:postgresql://localhost:5432/{{ lowerCase model.name }} -DdbType=postgresql -DdbUser={{ lowerCase model.name }} -DdbPassword={{ lowerCase model.name }}
 ----
 
 Generate migration scripts:
 
 [source,bash]
 ----
-mvn judo-rdbms-schema:generate -DbaseModelVersion=1.1.0.20210929_004050_9602796_develop -DupdateModelVersion=1.1.0.20210929_154229_0d13206_develop
+../../mvnw judo-rdbms-schema:generate -DbaseModelVersion=1.1.0.20210929_004050_9602796_develop -DupdateModelVersion=1.1.0.20210929_154229_0d13206_develop
 ----
 
 Execute migration with the something like following command:
 
 [source,bash]
 ----
-mvn judo-rdbms-schema:execute -DbaseModelVersion=1.1.0 -DupdateModelVersion=1.2.0 -DjdbcUrl=jdbc:postgresql://localhost/{{ lowerCase model.name }} -DdbType=postgresql -DdbUser={{ lowerCase model.name }} -DdbPassword={{ lowerCase model.name }}
+../../mvnw judo-rdbms-schema:execute -DbaseModelVersion=1.1.0 -DupdateModelVersion=1.2.0 -DjdbcUrl=jdbc:postgresql://localhost/{{ lowerCase model.name }} -DdbType=postgresql -DdbUser={{ lowerCase model.name }} -DdbPassword={{ lowerCase model.name }}
 ----
 
 Execute migration using the docker image:

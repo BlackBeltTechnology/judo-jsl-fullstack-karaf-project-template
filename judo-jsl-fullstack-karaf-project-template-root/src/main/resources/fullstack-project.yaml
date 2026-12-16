@@ -12,11 +12,45 @@ templates:
     actorTypeBased: false
     copy: true
 
+  # sdkman pins the JDK and mvnd only (java= / mvnd= from sdkmanJava / sdkmanMvnd), never a Maven; committed
   - name: sdkmanrc
     pathExpression: "'.sdkmanrc'"
-    templateName: sdkmanrc
+    templateName: sdkmanrc.hbs
     actorTypeBased: false
-    copy: true
+
+  # Project-local toolchain (change project-local-toolchain): Maven wrapper (script only, no jar), pnpm wrapper and the
+  # attribute rules that keep their line endings. All committed (see ignoredFiles of synchronize-root-gitignore).
+  - name: .gitattributes
+    pathExpression: "'.gitattributes'"
+    templateName: gitattributes.hbs
+    actorTypeBased: false
+
+  - name: mvnw
+    pathExpression: "'mvnw'"
+    templateName: mvnw.hbs
+    permission: rwxrwx---
+    actorTypeBased: false
+
+  - name: mvnw.cmd
+    pathExpression: "'mvnw.cmd'"
+    templateName: mvnw.cmd.hbs
+    actorTypeBased: false
+
+  - name: maven-wrapper.properties
+    pathExpression: "'.mvn/wrapper/maven-wrapper.properties'"
+    templateName: mvn/wrapper/maven-wrapper.properties.hbs
+    actorTypeBased: false
+
+  - name: pnpmw
+    pathExpression: "'pnpmw'"
+    templateName: pnpmw.hbs
+    permission: rwxrwx---
+    actorTypeBased: false
+
+  - name: pnpmw.cmd
+    pathExpression: "'pnpmw.cmd'"
+    templateName: pnpmw.cmd.hbs
+    actorTypeBased: false
 
   - name: pom.xml
     pathExpression: "'pom.xml'"
