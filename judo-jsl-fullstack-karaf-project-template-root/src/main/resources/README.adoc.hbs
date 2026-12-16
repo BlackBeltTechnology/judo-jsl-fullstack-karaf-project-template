@@ -10,12 +10,36 @@ tested, and it can have poor performance. For more details please run `./judo.sh
 === Prerequisite
 
 ==== Docker
-Most commands rely on Docker, therefore it is expected to be installed. The `judo.sh` will install the required tools with https://sdkman.io/[sdkman].
+Most commands rely on Docker, therefore it is expected to be installed.
 
 [source,]
 ----
 docker run --user $RANDOM:$RANDOM --rm hello-world
 ----
+
+==== JDK, Maven and Node: the project-local toolchain
+
+The project carries its own tools, so nothing has to be installed globally except Docker:
+
+* `./judo.sh` installs the JDK and the Maven daemon with https://sdkman.io/[sdkman], pinned in the `.sdkmanrc` of the
+  project root (generator parameters `sdkmanJava` and `sdkmanMvnd`). sdkman is only used for these two; it does not provide Maven.
+* `./mvnw` is the Maven wrapper of the project. It downloads the Maven version of the generator parameter `mavenVersion`
+  (default repository: Maven Central, `mavenRepoUrl`; a machine can override it with `MVNW_REPOURL`).
+* `./pnpmw` is the pnpm wrapper of the project. It runs the pnpm and Node of the generator parameters `pnpmVersion` and
+  `nodeVersion` from the `.nodejs` directory, installing them through `./mvnw` when they are missing. It never uses a global
+  node or pnpm, whatever the `packageManager` field of a `package.json` says.
+* All of them are committed with the project: `mvnw`, `mvnw.cmd`, `.mvn/wrapper`, `pnpmw`, `pnpmw.cmd`, `.sdkmanrc`, `.gitattributes`.
+
+`judo.sh` applies the `.sdkmanrc` pins itself, for its own process. To run `./mvnw` or `./pnpmw` directly in a terminal, select the
+project's JDK first: run `sdk env` in the project root, or enable sdkman's `sdkman_auto_env=true`.
+
+Two environment variables change what `judo.sh` does:
+
+* `JUDO_MVN` selects the Maven of the `judo.sh` build commands: `mvnd` is the default (JUDO_MVN unset or empty; JUDO_MVN=mvnd requires it), the Maven daemon that sdkman installs and that is much faster for daily work.
+  `JUDO_MVN=mvnw` builds with the project's `./mvnw` instead (pinned `mavenVersion`, no daemon). Without an available Maven daemon (sdkman off or failed) `judo.sh`
+  falls back to `./mvnw` and prints a notice. The daemon uses its own embedded Maven, not the `mavenVersion` of the wrapper. Any other value is rejected.
+  Maven commands you run directly stay `./mvnw`.
+* `JUDO_SDKMAN=0` skips every sdkman call (for example on a CI machine that provides the JDK itself).
 
 ==== Maven
 
@@ -87,7 +111,7 @@ To create and package karaf service, run:
 
 [source,]
 ----
-mvn clean install
+./mvnw clean install
 ----
 
 It uses the model version and frontend version defined in `pom.xml`.
@@ -95,7 +119,7 @@ In development sometimes other version is required (for example locally compiled
 
 [source,]
 ----
-mvn clean install -Dmodel-version=1.0.0-SNAPSHOT -Dfrontend-version=1.0.0-SNAPSHOT
+./mvnw clean install -Dmodel-version=1.0.0-SNAPSHOT -Dfrontend-version=1.0.0-SNAPSHOT
 ----
 
 == Profiles
@@ -190,7 +214,7 @@ The docker image builder which is including `karaf-offline`.
 
 [source,]
 ----
-mvn clean install -DcreateDocker
+./mvnw clean install -DcreateDocker
 ----
 
 == Run service

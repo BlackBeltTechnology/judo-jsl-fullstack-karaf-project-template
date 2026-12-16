@@ -1,0 +1,100 @@
+#!/bin/sh
+# ----------------------------------------------------------------------------
+# pnpmw: the pnpm wrapper of this JUDO project (generated, do not edit).
+#
+# Runs the pinned pnpm on the pinned Node from the project's .nodejs/ directory, in the caller's working directory,
+# with the arguments unchanged and pnpm's exit code. Node, pnpm and the frontend-maven-plugin version below come
+# from the nodeVersion / pnpmVersion generator parameters (generator-parameter.properties); change them there and
+# regenerate the project root (./judo.sh generate-root), never here.
+#
+# When .nodejs/ is missing or holds other versions, they are installed through the project's ./mvnw (the same
+# frontend-maven-plugin the Maven build uses). MAVEN_ARGS (settings, local repository, offline mode) is inherited.
+# That needs a JDK: run 'sdk env' in the project root, or enable sdkman's auto env.
+# A global node or pnpm is never used, and a "packageManager" field of a package.json never switches the pnpm version.
+# ----------------------------------------------------------------------------
+
+PNPMW_NODE_VERSION="{{{ toolchainNodeVersion }}}"
+PNPMW_PNPM_VERSION="{{{ toolchainPnpmVersion }}}"
+PNPMW_FRONTEND_PLUGIN_VERSION="{{{ toolchainFrontendPluginVersion }}}"
+
+# Before any pnpm runs: pnpm 10 would download and re-execute the version a package.json "packageManager" names.
+npm_config_manage_package_manager_versions=false
+export npm_config_manage_package_manager_versions
+
+# The project root is where this script lives.
+case "$0" in
+*/*) PNPMW_DIR="${0%/*}" ;;
+*) PNPMW_DIR="$(dirname "$(command -v "$0")")" ;;
+esac
+PROJECT_ROOT="$(cd "$PNPMW_DIR" && pwd)" || exit 1
+
+# Git Bash / MSYS: native node.exe, paths for Java in Windows form (version output is stripped of \r below).
+PNPMW_NODE_EXE=node
+PNPMW_WINDOWS=0
+case "$(uname 2>/dev/null)" in
+MINGW* | MSYS* | CYGWIN*)
+  PNPMW_WINDOWS=1
+  PNPMW_NODE_EXE=node.exe
+  ;;
+esac
+
+NODEJS_DIR="$PROJECT_ROOT/.nodejs"
+NODE="$NODEJS_DIR/node/$PNPMW_NODE_EXE"
+PNPM_PACKAGE="$NODEJS_DIR/node/node_modules/pnpm"
+PNPM_CLI="$PNPM_PACKAGE/bin/pnpm.cjs"
+
+# The installed node version (from its --version) and pnpm version (from its package.json, not by running pnpm).
+installed_node_version() {
+  [ -x "$NODE" ] || return 0
+  "$NODE" --version 2>/dev/null | tr -d '\r' | head -n 1
+}
+
+installed_pnpm_version() {
+  [ -f "$PNPM_PACKAGE/package.json" ] || return 0
+  # Parsed by the pinned node when it runs (robust against any JSON layout); text matching only while it is not installed.
+  if [ -x "$NODE" ]; then
+    "$NODE" -p 'require(process.argv[1]).version' "$PNPM_PACKAGE/package.json" 2>/dev/null | tr -d '\r' | head -n 1
+    return 0
+  fi
+  sed -n 's/^[[:space:]]*"version":[[:space:]]*"\([^"]*\)".*/\1/p' "$PNPM_PACKAGE/package.json" | tr -d '\r' | head -n 1
+}
+
+# Provisioning goes through ./mvnw; everything it prints goes to stderr, so stdout carries pnpm's output only.
+install_toolchain() {
+  if [ ! -f "$PROJECT_ROOT/mvnw" ]; then
+    echo "pnpmw: $PROJECT_ROOT/mvnw is missing; run ./judo.sh generate-root to generate the Maven wrapper." >&2
+    exit 1
+  fi
+  if [ -z "${JAVA_HOME:-}" ] && ! command -v java >/dev/null 2>&1; then
+    echo "pnpmw: installing Node v$PNPMW_NODE_VERSION and pnpm $PNPMW_PNPM_VERSION needs a JDK (for ./mvnw), but JAVA_HOME is not set and there is no java on the PATH." >&2
+    echo "pnpmw: run 'sdk env' in the project root ($PROJECT_ROOT) to select the project's JDK, then run pnpmw again." >&2
+    exit 1
+  fi
+  echo "pnpmw: installing Node v$PNPMW_NODE_VERSION and pnpm $PNPMW_PNPM_VERSION into $NODEJS_DIR (through ./mvnw)" >&2
+  PNPMW_POM="$PROJECT_ROOT/pom.xml"
+  PNPMW_INSTALL_DIR="$NODEJS_DIR"
+  if [ "$PNPMW_WINDOWS" = 1 ] && command -v cygpath >/dev/null 2>&1; then
+    PNPMW_POM="$(cygpath -w "$PNPMW_POM")"
+    PNPMW_INSTALL_DIR="$(cygpath -w "$PNPMW_INSTALL_DIR")"
+  fi
+  if ! "$PROJECT_ROOT/mvnw" -q -B -N -f "$PNPMW_POM" \
+    "com.github.eirslett:frontend-maven-plugin:$PNPMW_FRONTEND_PLUGIN_VERSION:install-node-and-pnpm" \
+    "-DnodeVersion=v$PNPMW_NODE_VERSION" "-DpnpmVersion=$PNPMW_PNPM_VERSION" \
+    "-DinstallDirectory=$PNPMW_INSTALL_DIR" >&2; then
+    echo "pnpmw: installing the toolchain through ./mvnw failed (see the Maven output above); nothing global is used as a fallback." >&2
+    exit 1
+  fi
+}
+
+if [ "$(installed_node_version)" != "v$PNPMW_NODE_VERSION" ] || [ "$(installed_pnpm_version)" != "$PNPMW_PNPM_VERSION" ]; then
+  install_toolchain
+  if [ "$(installed_node_version)" != "v$PNPMW_NODE_VERSION" ] || [ "$(installed_pnpm_version)" != "$PNPMW_PNPM_VERSION" ]; then
+    echo "pnpmw: after the installation $NODEJS_DIR does not hold Node v$PNPMW_NODE_VERSION and pnpm $PNPMW_PNPM_VERSION." >&2
+    exit 1
+  fi
+fi
+
+# Scripts started by pnpm resolve "node" to the pinned one. The command line flag outranks a project .npmrc.
+PATH="$NODEJS_DIR/node:$PATH"
+export PATH
+exec "$NODE" "$PNPM_CLI" --config.manage-package-manager-versions=false "$@"

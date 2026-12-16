@@ -9,11 +9,15 @@ React code.
 
 ## Compiling
 
+The commands below run in this directory with the project's Maven wrapper (`../../mvnw`); no global Maven is needed.
+Node and pnpm come from the project's `.nodejs` directory, installed through Maven; to run pnpm yourself, use the
+project's pnpm wrapper (`../../pnpmw`, for example `../../pnpmw -C <actor directory> run <script>`).
+
 To create and package React applications, run:
 
 [source,]
 ----
-mvn clean install
+../../mvnw clean install
 ----
 
 It uses the model version defined in `pom.xml`. In development sometimes other version is required (for example locally
@@ -21,7 +25,7 @@ compiled JSL) On that case `model-version` can be overridden.
 
 [source,]
 ----
-mvn clean install -Dmodel-version=1.0.0-SNAPSHOT
+../../mvnw clean install -Dmodel-version=1.0.0-SNAPSHOT
 ----
 
 The pom.xml contains the model and all actors as a submodule.
@@ -93,7 +97,7 @@ Skips the transformation of the UI model from the JSL model.
 
 [source,]
 ----
-mvn -DskipFrontendModel
+../../mvnw install -DskipFrontendModel
 ----
 
 - `skipPrepareNodeJS`
@@ -102,7 +106,7 @@ Skips the setup of NodeJS (download, install of NodeJS it self, not application 
 
 [source,]
 ----
-mvn -DskipPrepareNodeJS
+../../mvnw install -DskipPrepareNodeJS
 ----
 
 - `skipGenerateServices`
@@ -111,7 +115,7 @@ Skips the generation of the REST abstraction services (can be used when there ar
 
 [source,]
 ----
-mvn -DskipGenerateServices
+../../mvnw install -DskipGenerateServices
 ----
 
 - `quick` (Build the apps in a "reckless" mode)
@@ -121,7 +125,7 @@ build times.
 
 [source,]
 ----
-mvn -Dquick
+../../mvnw install -Dquick
 ----
 
 - `local`
@@ -131,5 +135,5 @@ when a developer wants to use NPM scripts, e.g.: `preview`, `watch`, etc when de
 
 [source,]
 ----
-mvn -Dlocal
+../../mvnw install -Dlocal
 ----
