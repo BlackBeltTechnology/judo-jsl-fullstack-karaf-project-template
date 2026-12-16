@@ -12,11 +12,91 @@
     <description>JUDO JSL Fullstack Karaf Project Template Test. Helps create project skeletons.</description>
 
     <properties>
-
+        <!-- the Maven the generated wrapper downloads by default (= the template default of mavenVersion, WrapperFilesTest) -->
+        <smoke.maven.version>3.9.10</smoke.maven.version>
+        <!-- judo.sh evaluates the project version with this plugin (resolved in advance, so the smoke run works offline) -->
+        <smoke.help.plugin.version>3.2.0</smoke.help.plugin.version>
+        <skipSmokeRun>false</skipSmokeRun>
     </properties>
 
     <build>
         <plugins>
+            <plugin>
+                <!-- JUnit harness over the generated trees (target/test-classes/jsl): GeneratedTrees, Poms and the tests -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <templateTestProjectVersion>${project.version}</templateTestProjectVersion>
+                    </systemPropertyVariables>
+                    <!-- the smoke run (SmokeEnv and the *Smoke*Test classes) has its own execution below -->
+                    <excludes>
+                        <exclude>**/*Smoke*Test.java</exclude>
+                    </excludes>
+                </configuration>
+                <executions>
+                    <!--
+                        POSIX smoke run (change project-local-toolchain, master D13): executes the wrappers and judo.sh of the
+                        generated test-model root in an isolated environment (no global mvn, decoy node/pnpm, recording sdk/mvnd
+                        stubs, isolated MAVEN_USER_HOME, Maven distribution served from this build's local repository). It runs
+                        right after the content tests, once generation is done; skipped on Windows and with -DskipSmokeRun.
+                        The settings, local repository and offline flag are handed on through MAVEN_ARGS (SmokeEnv).
+                    -->
+                    <execution>
+                        <id>smoke-run</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <skip>${skipSmokeRun}</skip>
+                            <excludes combine.self="override"/>
+                            <includes>
+                                <include>**/*Smoke*Test.java</include>
+                            </includes>
+                            <systemPropertyVariables>
+                                <smoke.localRepository>${settings.localRepository}</smoke.localRepository>
+                                <!-- [..] makes the File / Boolean values strings (systemPropertyVariables is a String map) -->
+                                <smoke.userSettings>[${session.request.userSettingsFile}]</smoke.userSettings>
+                                <smoke.globalSettings>[${session.request.globalSettingsFile}]</smoke.globalSettings>
+                                <smoke.offline>[${settings.offline}]</smoke.offline>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Smoke run prerequisites, resolved into this build's local repository (so the run works offline once
+                 resolved): the Maven distribution the generated mvnw downloads (served through MVNW_REPOURL) and the
+                 plugin judo.sh evaluates the version with. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>resolve-smoke-maven-distribution</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>get</goal>
+                        </goals>
+                        <configuration>
+                            <artifact>org.apache.maven:apache-maven:${smoke.maven.version}:zip:bin</artifact>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>resolve-smoke-help-plugin</id>
+                        <phase>generate-test-resources</phase>
+                        <goals>
+                            <goal>get</goal>
+                        </goals>
+                        <configuration>
+                            <artifact>org.apache.maven.plugins:maven-help-plugin:${smoke.help.plugin.version}</artifact>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>hu.blackbelt.judo</groupId>
                 <artifactId>judo-version-updater-maven-plugin</artifactId>
@@ -173,6 +253,90 @@
                             </templateParameters>
                         </configuration>
                     </execution>
+
+                    <!-- ===== project-local-toolchain (JNG-6469) variant ===== -->
+
+                    <!-- Variant (toolchain parameters, TP-3/TP-30/TP-36): root and application, into target/test-classes/jsl/variants/toolchain.
+                         The sources are the test model of the default tree (plugin-level <sources>). -->
+                    <execution>
+                        <id>execute-jsl-test-model-root-toolchain</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <uris>
+                                <uri>mvn:hu.blackbelt.judo.template:judo-jsl-fullstack-karaf-project-template-root:${project.version}</uri>
+                            </uris>
+                            <type>fullstack-project</type>
+                            <destination>${basedir}/target/test-classes/jsl/variants/toolchain</destination>
+                            <templateParameters>
+                                <mavenVersion>3.9.11</mavenVersion>
+                                <mavenRepoUrl>https://nexus.example/maven2</mavenRepoUrl>
+                                <sdkmanJava>21.0.8-tem</sdkmanJava>
+                                <sdkmanMvnd>1.0.3</sdkmanMvnd>
+                                <nodeVersion>22.14.0</nodeVersion>
+                                <pnpmVersion>9.15.9</pnpmVersion>
+                            </templateParameters>
+                        </configuration>
+                    </execution>
+
+                    <execution>
+                        <id>execute-jsl-test-model-application-toolchain</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>generate</goal>
+                        </goals>
+                        <configuration>
+                            <uris>
+                                <uri>mvn:hu.blackbelt.judo.template:judo-jsl-fullstack-karaf-project-template-common:${project.version}</uri>
+                                <uri>mvn:hu.blackbelt.judo.template:judo-jsl-fullstack-karaf-project-template-application:${project.version}</uri>
+                            </uris>
+                            <type>fullstack-project</type>
+                            <destination>${basedir}/target/test-classes/jsl/variants/toolchain/application</destination>
+                            <contextAccessor>hu.blackbelt.judo.jsl.fullstack.karaf.project.archetype.StoredVariableHelper</contextAccessor>
+                            <templateParameters>
+                                <artifactId>${project.artifactId}.itest.northwind</artifactId>
+                                <groupId>${project.groupId}</groupId>
+                                <version>${project.version}</version>
+
+                                <modelGroupId>hu.blackbelt.judo.tatami</modelGroupId>
+                                <modelVersion>${judo-tatami-jsl-version}</modelVersion>
+                                <projectPostfix>-application</projectPostfix>
+
+                                <sqlDialects>hsqldb</sqlDialects>
+                                <ignoreOpenAPI>true</ignoreOpenAPI>
+                                <validateModels>false</validateModels>
+
+                                <judoDaoApiVersion>${judo-dao-api-version}</judoDaoApiVersion>
+                                <judoDispatcherApiVersion>${judo-dispatcher-api-version}</judoDispatcherApiVersion>
+                                <judoSdkCommonVersion>${judo-sdk-common-version}</judoSdkCommonVersion>
+                                <mapperVersion>${mapper-version}</mapperVersion>
+
+                                <judoTatamiJslVersion>${judo-tatami-jsl-version}</judoTatamiJslVersion>
+                                <judoPlatformVersion>${judo-platform-version}</judoPlatformVersion>
+                                <judoRdbmsSchemaVersion>${judo-rdbms-schema-version}</judoRdbmsSchemaVersion>
+
+                                <judoMetaUiVersion>${judo-meta-ui-version}</judoMetaUiVersion>
+                                <judoUiE2eTemplateVersion>${judo-ui-e2e-template-version}</judoUiE2eTemplateVersion>
+                                <judoUiTypescriptRestTemplateVersion>${judo-ui-typescript-rest-template-version}</judoUiTypescriptRestTemplateVersion>
+                                <judoUiReactTemplateVersion>${judo-ui-react-template-version}</judoUiReactTemplateVersion>
+                                <frontendType>${frontendType}</frontendType>
+                                <javaCompiler>ecj</javaCompiler>
+
+                                <generateInterceptorModule>true</generateInterceptorModule>
+                                <generateE2eModule>true</generateE2eModule>
+                                <generateKeycloakTheme>true</generateKeycloakTheme>
+
+                                <mavenVersion>3.9.11</mavenVersion>
+                                <mavenRepoUrl>https://nexus.example/maven2</mavenRepoUrl>
+                                <sdkmanJava>21.0.8-tem</sdkmanJava>
+                                <sdkmanMvnd>1.0.3</sdkmanMvnd>
+                                <nodeVersion>22.14.0</nodeVersion>
+                                <pnpmVersion>9.15.9</pnpmVersion>
+                            </templateParameters>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
 
@@ -214,6 +378,27 @@
             <artifactId>judo-jsl-fullstack-karaf-project-template-application</artifactId>
         </dependency>
 
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.9.1</version>
+            <scope>test</scope>
+        </dependency>
+
     </dependencies>
+
+    <profiles>
+        <profile>
+            <id>no-smoke-run-on-windows</id>
+            <activation>
+                <os>
+                    <family>windows</family>
+                </os>
+            </activation>
+            <properties>
+                <skipSmokeRun>true</skipSmokeRun>
+            </properties>
+        </profile>
+    </profiles>
 
 </project>

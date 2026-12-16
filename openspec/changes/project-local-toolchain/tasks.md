@@ -7,8 +7,8 @@ Part of feature: **project-local-toolchain**
 Verify with `./mvnw clean install` in the template repo. **No in-module test exemplar exists** (the `-test` module only runs generator executions, its verifier is commented out). Task 4.0.1 creates the harness; folded tests copy glue from the ESM template's `PipelineLayoutTest.java`/`GeneratedTrees.java` (cross-module exemplar, flagged as new infra in the test plan).
 
 ### 4.0 Harness first (new infra)
-- [ ] 4.0.1 Add a surefire JUnit harness to `-test` that reads the generated JSL test-model tree (helpers modelled on ESM `GeneratedTrees`), plus a variant execution with the TP-2 parameters. Verify an empty test runs green over the generated tree.
-- [ ] 4.0.2 Add the POSIX smoke-run step (same environment as ESM 3.0.1, Maven distribution resolved into the local repo). Verify an empty check list runs green.
+- [x] 4.0.1 Add a surefire JUnit harness to `-test` that reads the generated JSL test-model tree (helpers modelled on ESM `GeneratedTrees`), plus a variant execution with the TP-2 parameters. Verify an empty test runs green over the generated tree.
+- [x] 4.0.2 Add the POSIX smoke-run step (same environment as ESM 3.0.1, Maven distribution resolved into the local repo). Verify an empty check list runs green.
 
 ### 4.1 Tests first (fail on the current template)
 - [ ] 4.1.1 Add unit test: wrapper files and URLs — copy harness glue from ESM `PipelineLayoutTest.java` (via 4.0.1); Triple: JSL model with defaults and with `mavenVersion=3.9.11`, `mavenRepoUrl=https://nexus.example/maven2` / inspect / files as in TP-1, URLs as in TP-1/TP-2 (test-plan #TP-3)
