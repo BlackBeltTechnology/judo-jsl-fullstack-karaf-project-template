@@ -1,0 +1,11 @@
+# Line endings of the template sources (change project-local-toolchain, JNG-6469): the generated Windows batch files
+# must be CRLF and the generated shell scripts LF whatever core.autocrlf says on the machine that checks this
+# repository out, so the template bytes are fixed here.
+# *.cmd.hbs are stored and checked out byte for byte (CRLF in the index too); shell script templates are LF.
+*.cmd text eol=crlf
+*.cmd.hbs -text
+mvnw.hbs text eol=lf
+pnpmw.hbs text eol=lf
+judo.sh.hbs text eol=lf
+*.sh.hbs text eol=lf
+*.sh text eol=lf
