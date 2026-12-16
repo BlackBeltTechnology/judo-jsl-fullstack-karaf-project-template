@@ -241,6 +241,10 @@ class JudoShContractTest {
         assertTrue(resolve.contains("command -v mvnd"), "unset: mvnd when available: " + resolve);
         assertTrue(resolve.contains("mvnd.cmd"), "MSYS: mvnd.cmd");
         assertTrue(resolve.contains("cygpath -u"), "MSYS: backslash paths are normalised");
+        // an explicit bare JUDO_MVN=mvnd also finds mvnd.cmd under MSYS/Cygwin, as the default branch does
+        String explicit = resolve.substring(resolve.indexOf("mvnd | mvnd.cmd | mvnd.exe)"), resolve.indexOf("*)\n            local candidate"));
+        assertTrue(explicit.contains("msys*") && explicit.contains("command -v \"$MVN.cmd\""),
+                "explicit mvnd: mvnd.cmd is tried under MSYS before failing: " + explicit);
         assertTrue(resolve.contains("JUDO_MVN=mvnw"), "failure and fallback name the wrapper switch");
         assertTrue(resolve.contains("\"$PROJECT_ROOT/mvnw\""), "the wrapper is the project root's");
         resolve.lines().filter(l -> l.contains("echo") && l.contains("JUDO_MVN") && !l.contains(">&2")).forEach(l -> {
