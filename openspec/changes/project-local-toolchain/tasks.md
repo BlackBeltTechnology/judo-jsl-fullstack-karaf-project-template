@@ -36,6 +36,6 @@ Verify with `./mvnw clean install` in the template repo. **No in-module test exe
 - [x] 4.2.6 Application poms (`frontend-react`, `e2e`): versions from the shared default; e2e keeps `.nodejs/e2e`; e2e generator gets `nodeVersion`/`pnpmVersion`. Verify TP-36.
 - [x] 4.2.7 READMEs and `keycloak-theme/test-theme-with-compose.sh` wrapper-only. Verify TP-66.
 - [x] 4.2.8 Repo `.gitattributes` + renormalisation. Verify TP-15.
-- [ ] 4.2.9 Module OpenSpec change with deltas for `root-templates`, `application-templates`, `template-helpers`, `template-integration-tests`, and release notes (same upgrade text as ESM, no custom-frontend part). Verify `openspec validate --strict` in the module.
-- [ ] 4.2.10 Full `./mvnw clean install` green; update directory `AGENTS.md` rows.
+- [x] 4.2.9 Module OpenSpec change with deltas for `root-templates`, `application-templates`, `template-helpers`, `template-integration-tests`, and release notes (same upgrade text as ESM, no custom-frontend part). Verify `openspec validate --strict` in the module.
+- [x] 4.2.10 Full `./mvnw clean install` green; update directory `AGENTS.md` rows.
 
