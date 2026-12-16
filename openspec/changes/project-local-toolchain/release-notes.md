@@ -1,7 +1,7 @@
 # Release notes: project-local toolchain (JNG-6469), JSL Karaf fullstack template
 
 Generated projects now carry their own tools: the Maven wrapper (`./mvnw`), a pnpm wrapper (`./pnpmw`) and a sdkman
-configuration that pins only the JDK and the Maven daemon. `judo.sh` builds with `./mvnw` by default. Nothing has to be
+configuration that pins only the JDK and the Maven daemon. `judo.sh` builds with `mvnd` by default (`JUDO_MVN=mvnw` switches to `./mvnw`). Nothing has to be
 installed globally except Docker.
 
 ## What is new in a generated project
@@ -27,8 +27,10 @@ New generator parameters (`generator-parameter.properties`):
 
 `judo.sh`:
 
-* every Maven call uses `./mvnw`; **there is no implicit `mvnd` any more** (`JUDO_MVN=mvnd` opts in, see below);
-* `JUDO_MVN` is checked first, before `judo.properties` is read and before sdkman or Maven run;
+* `judo.sh` keeps building with `mvnd` by default (the daemon of `.sdkmanrc`, much faster for daily work); `JUDO_MVN=mvnw` builds with `./mvnw` instead,
+  and `judo.sh` falls back to `./mvnw` (one stderr notice) when no `mvnd` is available. Version evaluation, the gitignore/checksum refresh after
+  `generate-root` and `pnpmw` provisioning always use `./mvnw`; no global `mvn` is ever invoked (see below);
+* `JUDO_MVN` is checked first (syntax only), before the usage text, before `judo.properties` is read and before sdkman or Maven run; the Maven is selected right before the first Maven call;
 * `./judo.sh version` prints the project version (and nothing else) from any directory;
 * sdkman runs from the project root and only installs what is missing; `JUDO_SDKMAN=0` skips every sdkman call;
 * after `generate-root` it runs the gitignore sync and the checksum once more, so a changed exclusion list applies in one run;
@@ -57,8 +59,11 @@ The `e2e` module keeps its own Node install directory `.nodejs/e2e` (parallel bu
 * **A hand-made Maven wrapper is replaced** by the generated one on the first generation. If it pointed at an internal mirror or another
   Maven, set `mavenRepoUrl` / `mavenVersion` in `generator-parameter.properties` (or export `MVNW_REPOURL` per machine). A leftover
   `.mvn/wrapper/maven-wrapper.jar` is unused and can be deleted.
-* **Implicit mvnd is gone.** To keep the daemon: `export JUDO_MVN=mvnd` (the file name must be `mvnd`, `mvnd.cmd` or `mvnd.exe`, a path is fine;
-  anything else is rejected). mvnd uses its own embedded Maven, not `mavenVersion`.
+* **Maven selection of `judo.sh`** (`JUDO_MVN`). Nothing to do for mvnd users: unset (or empty) still means `mvnd`, which uses its own embedded
+  Maven, not `mavenVersion`. `JUDO_MVN=mvnw` (also `mvnw.cmd` or the project's own `mvnw` path) selects `./mvnw`; `JUDO_MVN=mvnd` (file name
+  `mvnd`, `mvnd.cmd` or `mvnd.exe`, a path is fine) requires mvnd and fails naming `JUDO_MVN=mvnw` when it cannot be executed; anything else
+  is rejected before anything runs. `JUDO_MVN` selecting a tool and the fallback each print one stderr notice, the default mvnd none. `version`,
+  `status` and `stop` select no Maven. (The earlier note of this change, "mvnd is opt-in", is withdrawn.)
 * **CI without sdkman**: `export JUDO_SDKMAN=0` and provide the JDK yourself.
 * **Full overrides shadow the change.** Merge by hand, or delete the override:
   * a full override of `judo.sh.hbs`, or `judo.sh` / `.sdkmanrc` in `.generator-ignore`: merge the new Maven selection, sdkman function and

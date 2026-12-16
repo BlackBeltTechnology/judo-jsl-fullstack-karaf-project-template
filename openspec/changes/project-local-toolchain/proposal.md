@@ -31,7 +31,7 @@ A real project (GhibliPOC) shows the drift: global node 24.15.0 vs pinned 24.13.
 ## What Changes
 
 - **Maven wrapper (ESM, JSL, product-test reference roots)**: generated `mvnw`, `mvnw.cmd`, `.mvn/wrapper/maven-wrapper.properties` (script-only, `mavenVersion` default 3.9.10, i.e. today's Maven; mirrors via `MVNW_REPOURL`), committed together with `.sdkmanrc` and a new root `.gitattributes` (CRLF `.cmd`). Upgrade stays the standard `./judo.sh update` + `./judo.sh generate-root`. A hand-made wrapper is replaced.
-- **`judo.sh` Maven selection**: all Maven calls use the project's `mvnw`. `JUDO_MVN` may only select `mvnd` (any other value is an error). Version evaluation uses `mvnw` against `MODEL_DIR` from any working directory. **BREAKING** (behavioural): implicit `mvnd` is gone; set `JUDO_MVN=mvnd` to keep it.
+- **`judo.sh` Maven selection** (change `mvnd-default`): `mvnd` is the default; `JUDO_MVN=mvnw` selects the project's `mvnw`, which is also the fallback with one stderr notice when no mvnd is available. Any other `JUDO_MVN` value is an error. Version evaluation uses `mvnw` against `MODEL_DIR` from any working directory. No behavioural break for mvnd users (the first draft of this change made mvnd an opt-in; withdrawn by `mvnd-default`).
 - **sdkman**: generated `.sdkmanrc` pins only `java` and `mvnd`. `judo.sh` applies it from the project root (`sdk env install`), and `JUDO_SDKMAN=0` skips sdkman (CI, tests).
 - **`pnpmw`**: generated root wrapper with the node/pnpm versions baked in. It provisions `.nodejs/` through `mvnw` only when needed, runs the pinned pnpm on the pinned node, keeps a real TTY on POSIX shells, works under Git Bash, and never lets pnpm switch to a `packageManager` version.
 - **One version source**: every node/pnpm pin (module poms, `pnpmw`, React `.nvmrc`) and the frontend-maven-plugin version come from one default per template, overridable through `nodeVersion`/`pnpmVersion`. Pins stay in the modules, as `model-build-pipeline` requires and JNG-6459's separate JSL e2e directory needs.
@@ -59,7 +59,7 @@ Template-local deltas live in the module changes listed above.
 - **Product tests**: generator-templates and all committed reference projects of `judo-tatami-tests` (8) and `judo-tatami-jsl-tests` (1).
 - **Generated projects**: after the upgrade steps, wrappers are present, `judo.sh`/poms/`.sdkmanrc` are rewritten, and an unmodified `setup-node-env.sh` is removed. Full overrides (`judo.sh.hbs`, `web-root/pom.xml.hbs`) must be merged by hand. `AGENTS.md` is one-shot and not updated in existing projects.
 - **Out of scope**: `judo-jsl-springboot-archetype` (decided: not yet), override drift detection (`judo-generator-commons`), agent-side enforcement and overlay (JUDO pi plugin, follow-up of JNG-6380), JSL `customFrontendDir`, module developer scripts.
-- **Compatibility / rollback**: custom-frontend slot is opt-in. `JUDO_MVN=mvnd` restores the daemon. Pinning the previous template versions restores the old output.
+- **Compatibility / rollback**: custom-frontend slot is opt-in. `JUDO_MVN=mvnw` selects the wrapper. Pinning the previous template versions restores the old output.
 
 
 ### Module-Specific Context (judo-jsl-fullstack-karaf-project-template)

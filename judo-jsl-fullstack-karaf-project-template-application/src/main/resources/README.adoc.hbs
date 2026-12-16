@@ -35,8 +35,10 @@ project's JDK first: run `sdk env` in the project root, or enable sdkman's `sdkm
 
 Two environment variables change what `judo.sh` does:
 
-* `JUDO_MVN=mvnd` builds with the Maven daemon (the one sdkman installs) instead of `./mvnw` (an empty value counts as unset, any other value is rejected).
-  The daemon uses its own embedded Maven, not the `mavenVersion` of the wrapper.
+* `JUDO_MVN` selects the Maven of the `judo.sh` build commands: `mvnd` is the default (JUDO_MVN unset or empty; JUDO_MVN=mvnd requires it), the Maven daemon that sdkman installs and that is much faster for daily work.
+  `JUDO_MVN=mvnw` builds with the project's `./mvnw` instead (pinned `mavenVersion`, no daemon). Without an available Maven daemon (sdkman off or failed) `judo.sh`
+  falls back to `./mvnw` and prints a notice. The daemon uses its own embedded Maven, not the `mavenVersion` of the wrapper. Any other value is rejected.
+  Maven commands you run directly stay `./mvnw`.
 * `JUDO_SDKMAN=0` skips every sdkman call (for example on a CI machine that provides the JDK itself).
 
 ==== Maven

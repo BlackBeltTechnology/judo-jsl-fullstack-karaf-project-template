@@ -35,12 +35,16 @@ The root `synchronize-root-gitignore` `ignoredFiles` SHALL contain the seven too
 - **WHEN** `pnpmw.cmd` is generated
 - **THEN** it defines `:check`, `:install` and `:run`, invokes `pnpm.cjs` with `%*` and ends with `exit /b %ERRORLEVEL%`
 
-### Requirement: judo.sh SHALL default to the Maven wrapper and keep mvnd as the only opt-in
-`judo.sh` SHALL validate `JUDO_MVN` before anything else (before `judo.properties` or a profile is sourced, before sdkman or Maven) and use `<project root>/mvnw` unless `JUDO_MVN` names `mvnd`. It SHALL NOT contain `install_maven_wrapper` and SHALL NOT mask a failing command substitution behind `local`.
+### Requirement: judo.sh SHALL default to mvnd with the Maven wrapper as switch and fallback
+`judo.sh` SHALL validate `JUDO_MVN` (syntax only) before the usage text, the profile and sdkman, and select the Maven lazily before the first Maven invocation (after sdkman): `mvnd` when `JUDO_MVN` is unset or empty and available, else `<project root>/mvnw` with one stderr notice; `JUDO_MVN=mvnw` selects the wrapper. Helpers use `mvnw`. It SHALL NOT contain `install_maven_wrapper` and SHALL NOT mask a failing command substitution behind `local`.
 
 #### Scenario: Maven selection
-- **WHEN** `./judo.sh build` runs with `JUDO_MVN` unset, empty, `mvnd` or `mvn`
-- **THEN** every Maven call goes to `mvnw`, `mvnw`, `mvnd` (notice once on stderr) resp. the script exits non-zero naming `JUDO_MVN` before any Maven or sdk call
+- **WHEN** `./judo.sh build` runs with `JUDO_MVN` unset (with and without mvnd), empty, `mvnw`, `mvnd` (present and missing) or `mvn`
+- **THEN** every Maven call goes to `mvnd` (no notice), `mvnw` (one stderr notice naming the fallback), `mvnw` resp. `mvnd`/`mvnw` (one stderr notice), the script exits non-zero naming `JUDO_MVN=mvnw` when an explicit mvnd is missing, resp. non-zero naming `JUDO_MVN` before any Maven or sdk call for `mvn`
+
+#### Scenario: Commands without a build
+- **WHEN** `JUDO_MVN=mvnd ./judo.sh version` runs on a machine without mvnd (also `status`, `stop`)
+- **THEN** no Maven is selected: it exits zero without a selection notice, and the version evaluation runs through `mvnw`
 
 #### Scenario: Version and sdkman
 - **WHEN** `<root>/judo.sh version` runs from another directory

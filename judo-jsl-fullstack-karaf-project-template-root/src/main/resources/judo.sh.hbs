@@ -63,12 +63,17 @@ USAGE: judo.sh COMMANDS... [OPTIONS...]
 
 
 ENVIRONMENT:
-    JUDO_MVN=mvnd                           Use the Maven daemon instead of the project's Maven wrapper ./mvnw (the default).
-                                            JUDO_MVN accepts only mvnd (mvnd, mvnd.cmd or mvnd.exe, also with a path such as
-                                            /opt/mvnd/bin/mvnd); an empty value counts as unset, anything else is rejected.
-                                            The daemon uses its own embedded Maven, not the mavenVersion of the wrapper.
-    JUDO_SDKMAN=0                           Do not call sdkman at all (the JDK and the daemon come from the environment).
-                                            Otherwise sdkman applies the project's .sdkmanrc (JDK, daemon) from the project root.
+    JUDO_MVN                                Maven of the build commands (build, update, generate, generate-root, schema-upgrade).
+                                            JUDO_MVN unset or empty: mvnd, the default (much faster for daily work).
+                                            mvnd uses its own embedded Maven, not the mavenVersion pinned in the wrapper of this project.
+                                            Without an available mvnd, judo.sh falls back to ./mvnw and prints a notice (JUDO_MVN=mvnw).
+    JUDO_MVN=mvnw                           Use the project's Maven wrapper ./mvnw (pinned Maven, no daemon) instead of mvnd.
+                                            mvnw.cmd and the path of ./mvnw of this project are accepted as well.
+    JUDO_MVN=mvnd                           Require mvnd (mvnd, mvnd.cmd or mvnd.exe, also with a path such as /opt/mvnd/bin/mvnd);
+                                            fails when it cannot be executed. Any other value, also a plain mvn, is rejected.
+    JUDO_SDKMAN=0                           Do not call sdkman at all (the JDK and the Maven daemon come from the environment).
+                                            Otherwise sdkman applies the project's .sdkmanrc (JDK, Maven daemon) from the project root.
+                                            The version, status and stop commands neither need nor select a Maven.
 
 EXAMPLES:
     ./judo.sh prune -f                      Clear untracked data in application/frontend if opening modeling project freezes in designer.
@@ -359,6 +364,7 @@ dump_postgresql () {
 }
 
 upgrade_postgresql_schema () {
+    resolve_maven
     "$MVN" judo-rdbms-schema:apply \
     ${mavenVersionArg} \
     -DjdbcUrl=jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:-5432}/${schema_name} \
@@ -820,6 +826,7 @@ schema_upgrade () {
 
 build () {
     echo "Building version ${versionNumber}"
+    resolve_maven
     local goal="install"
     local args="$extraMavenArgs $mavenVersionArg -Dsmartbuilder.profiling=true"
     if [ $ignoreBuildChecksum -eq 1 ]; then
@@ -911,29 +918,95 @@ start_local_env () {
     fi
 }
 
-# JUDO_MVN: unset or empty selects the project's Maven wrapper (./mvnw, the default). The only other accepted value
-# names the Maven daemon by file name (mvnd, mvnd.cmd or mvnd.exe, also with a path); anything else is rejected
-# before anything else runs. Helper invocations (version, gitignore refresh) always use ./mvnw.
-resolve_maven () {
-    MVN="$PROJECT_ROOT/mvnw"
-    MVN_IS_MVND=0
-    if [ -n "${JUDO_MVN:-}" ]; then
-        case "${JUDO_MVN##*[/\\]}" in
-            mvnd | mvnd.cmd | mvnd.exe)
-                MVN="$JUDO_MVN"
-                MVN_IS_MVND=1
-                echo "Maven daemon selected through JUDO_MVN: $JUDO_MVN (it uses its own embedded Maven, not the project's mvnw)" >&2
-                ;;
-            *)
-                echo "JUDO_MVN must name mvnd (file name mvnd, mvnd.cmd or mvnd.exe, also with a path), got: $JUDO_MVN" >&2
-                echo "Unset JUDO_MVN, or leave it empty, to build with the project's ./mvnw." >&2
-                exit 22
-                ;;
-        esac
-    fi
+# JUDO_MVN selects the Maven of the build commands: unset or empty means mvnd when it is available, else ./mvnw. Accepted
+# values name mvnd by file name (mvnd, mvnd.cmd or mvnd.exe, also with a path) or the project's own wrapper (mvnw or
+# mvnw.cmd, bare or with the project root as directory). Syntax only, nothing is looked up, so this runs before the
+# usage text, the profile and sdkman; anything else is rejected.
+validate_judo_mvn () {
+    [ -z "${JUDO_MVN:-}" ] && return 0
+    local name="${JUDO_MVN##*[/\\]}"
+    case "$name" in
+        mvnd | mvnd.cmd | mvnd.exe)
+            return 0
+            ;;
+        mvnw | mvnw.cmd)
+            [ "$name" = "$JUDO_MVN" ] && return 0
+            local dir="${JUDO_MVN%[/\\]*}"
+            [ -z "$dir" ] && dir="/"
+            case "$dir" in *\\*) dir=$(cygpath -u "$dir" 2>/dev/null || printf '%s' "$dir") ;; esac
+            if [ -d "$dir" ] && [ "$(cd "$dir" && pwd -P)" = "$(cd "$PROJECT_ROOT" && pwd -P)" ]; then
+                return 0
+            fi
+            ;;
+    esac
+    echo "JUDO_MVN must name mvnd (file name mvnd, mvnd.cmd or mvnd.exe, also with a path) or the Maven wrapper of this project (mvnw or mvnw.cmd, also with the project root as directory), got: $JUDO_MVN" >&2
+    echo "Unset JUDO_MVN, or leave it empty, to build with mvnd (falling back to ./mvnw); JUDO_MVN=mvnw selects the wrapper." >&2
+    exit 22
 }
 
-# The Maven daemon is stopped and purged in mvnd mode only; ./mvnw has no daemon.
+# Selects the Maven of the build commands once (MVN, MVN_IS_MVND), lazily: right before the first Maven invocation, after
+# sdkman, which may put mvnd on the PATH. Commands without a Maven invocation (version, status, stop) never get here.
+# A notice goes to stderr when JUDO_MVN selects a tool or the default falls back to ./mvnw, none for the default mvnd.
+# Helper invocations (version, gitignore refresh) use ./mvnw directly, whatever is selected here.
+resolve_maven () {
+    [ "${MVN_RESOLVED:-0}" -eq 1 ] && return 0
+    MVN_RESOLVED=1
+    MVN_IS_MVND=0
+    local name="${JUDO_MVN:-}"
+    name="${name##*[/\\]}"
+    case "$name" in
+        mvnw | mvnw.cmd)
+            MVN="$PROJECT_ROOT/mvnw"
+            echo "Maven wrapper selected through JUDO_MVN: ./mvnw (the project's pinned Maven, no daemon)" >&2
+            ;;
+        mvnd | mvnd.cmd | mvnd.exe)
+            MVN="$JUDO_MVN"
+            case "$MVN" in *\\*) MVN=$(cygpath -u "$MVN" 2>/dev/null || printf '%s' "$MVN") ;; esac
+            local found=1
+            case "$MVN" in
+                */*) [ -x "$MVN" ] && found=0 ;;
+                *)
+                    if command -v "$MVN" > /dev/null 2>&1; then
+                        found=0
+                    else
+                        # MSYS/Cygwin: the daemon is a mvnd.cmd launcher (as in the default branch below)
+                        case "${OSTYPE:-}" in
+                            msys* | cygwin*)
+                                case "$MVN" in
+                                    *.cmd | *.exe) ;;
+                                    *) command -v "$MVN.cmd" > /dev/null 2>&1 && { MVN="$MVN.cmd"; found=0; } ;;
+                                esac
+                                ;;
+                        esac
+                    fi
+                    ;;
+            esac
+            if [ $found -ne 0 ]; then
+                echo "JUDO_MVN=$JUDO_MVN cannot be executed (no mvnd found). Install it (sdk env applies the project's .sdkmanrc) or build with JUDO_MVN=mvnw." >&2
+                exit 22
+            fi
+            MVN_IS_MVND=1
+            echo "Maven daemon selected through JUDO_MVN: $JUDO_MVN (it uses its own embedded Maven, not the project's mvnw)" >&2
+            ;;
+        *)
+            local candidate=""
+            if command -v mvnd > /dev/null 2>&1; then
+                candidate=mvnd
+            else
+                case "${OSTYPE:-}" in msys* | cygwin*) command -v mvnd.cmd > /dev/null 2>&1 && candidate=mvnd.cmd ;; esac
+            fi
+            if [ -n "$candidate" ]; then
+                MVN="$candidate"
+                MVN_IS_MVND=1
+            else
+                MVN="$PROJECT_ROOT/mvnw"
+                echo "mvnd is not available (sdkman off or install failed), using the project's ./mvnw instead; JUDO_MVN=mvnw selects it explicitly." >&2
+            fi
+            ;;
+    esac
+}
+
+# The Maven daemon is stopped and purged whenever the selected Maven is mvnd (the default or JUDO_MVN); ./mvnw has no daemon.
 stop_maven_daemon () {
     if [ $MVN_IS_MVND -eq 1 ]; then
         "$MVN" --purge --stop
@@ -995,8 +1068,8 @@ MODEL_DIR=$PROJECT_ROOT
 
 KARAF_DIR="${APP_DIR}/.karaf"
 
-# JUDO_MVN is validated before anything else runs (before judo.properties or a profile is sourced, before sdkman or Maven).
-resolve_maven
+# JUDO_MVN is checked before the usage text, the profile or sdkman (it reads only the environment and PROJECT_ROOT)
+validate_judo_mvn
 
 [ $# -eq 0 ] && print-help && exit 0
 
@@ -1171,6 +1244,7 @@ fi
 
 if [ $update -eq 1 ]; then
     sdkman_selfupdate
+    resolve_maven
     stop_maven_daemon
     mvnargs="-DgenerateRoot -DskipApplicationBuild -DupdateJudoVersions=true"
     if [ $ignoreUpdateChecksum -eq 1 ]; then
@@ -1180,6 +1254,7 @@ if [ $update -eq 1 ]; then
 fi
 
 if [ $generateRoot -eq 1 ]; then
+    resolve_maven
     stop_maven_daemon
     mvnargs="-DgenerateRoot -DskipApplicationBuild"
     if [ $ignoreGenerateChecksum -eq 1 ]; then
@@ -1191,6 +1266,7 @@ if [ $generateRoot -eq 1 ]; then
 fi
 
 if [ $generate -eq 1 ]; then
+    resolve_maven
     stop_maven_daemon
     mvnargs="-DgenerateApplication -DskipApplicationBuild"
     if [ $ignoreGenerateChecksum -eq 1 ]; then
