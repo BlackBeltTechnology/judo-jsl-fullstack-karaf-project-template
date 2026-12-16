@@ -23,6 +23,9 @@ package hu.blackbelt.judo.jsl.fullstack.karaf.project.test;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,12 +37,15 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Static completeness of the generated Windows batch files (change project-local-toolchain, master D5; test-plan
  * TP-12 companion; the Windows runtime stays manual-only, TP-18/TP-48): every {@code call :label} / {@code goto label}
  * has its label, {@code pnpmw.cmd} really runs the pinned pnpm with {@code %*} and passes the exit code on, and
- * {@code mvnw.cmd} hands over to Maven with {@code %*}.
+ * {@code mvnw.cmd} hands over to Maven with {@code %*}. The {@code pnpmw.cmd} template is byte-identical to the one of
+ * judo-esm-fullstack-project-template (ESM is canonical).
  */
 class WindowsScriptsTest {
 
@@ -135,5 +141,114 @@ class WindowsScriptsTest {
         assertTrue(rest.size() >= 2, "fallback and end of the batch part follow the Maven call: " + rest);
         assertTrue(rest.get(0).contains("Cannot start maven from wrapper") && rest.get(0).contains("exit /b 1"), rest.get(0));
         assertEquals("@GOTO :EOF", rest.get(1).trim(), "the batch part ends right after the fallback");
+    }
+
+    static final Pattern LABEL = Pattern.compile("^:([A-Za-z_][A-Za-z0-9_]*)\\s*$");
+    static final Pattern CALL_TARGET = Pattern.compile("(?i)\\bcall\\s+:([A-Za-z_][A-Za-z0-9_]*)");
+    static final Pattern FOR_F_COMMAND = Pattern.compile("(?i)\\bfor\\s+/f\\s+\"[^\"]*usebackq[^\"]*\"\\s+%%\\w\\s+in\\s+\\(`([^`]*)`\\)");
+
+    /** The batch lines of a generated .cmd (CR stripped); mvnw.cmd carries a PowerShell part after its batch part. */
+    static List<String> batchLines(Path cmd) {
+        List<String> batch = new ArrayList<>();
+        for (String line : GeneratedTrees.read(cmd).replace("\r", "").split("\n")) {
+            if (line.startsWith(": end batch")) {
+                break;
+            }
+            batch.add(line);
+        }
+        return batch;
+    }
+
+    static boolean isCodeLine(String line) {
+        String t = line.trim();
+        return !(t.isEmpty() || t.regionMatches(true, 0, "rem ", 0, 4) || t.equalsIgnoreCase("rem")
+                || t.regionMatches(true, 0, "@rem", 0, 4) || t.startsWith("::"));
+    }
+
+    /** The last code line before the line index. */
+    static String previousCodeLine(List<String> batch, int index) {
+        for (int i = index - 1; i >= 0; i--) {
+            if (isCodeLine(batch.get(i))) {
+                return batch.get(i).trim();
+            }
+        }
+        return "";
+    }
+
+    // for /f runs its command through cmd /c, which strips the outer quotes of a line that starts with a quote and holds
+    // more than two; a project path with a space then breaks. "call" keeps the quotes.
+    @Test
+    void cmdForFCommandsStartingWithAQuoteAreCalled() {
+        Path root = GeneratedTrees.root();
+        for (String cmd : List.of("mvnw.cmd", "pnpmw.cmd")) {
+            int found = 0;
+            for (String line : batchLines(root.resolve(cmd))) {
+                if (!isCodeLine(line)) {
+                    continue;
+                }
+                Matcher m = FOR_F_COMMAND.matcher(line);
+                while (m.find()) {
+                    found++;
+                    if (m.group(1).startsWith("\"")) {
+                        fail(cmd + ": for /f command starts with a quote, it must start with call: " + line);
+                    }
+                }
+            }
+            if (cmd.equals("pnpmw.cmd")) {
+                assertTrue(found >= 2, "pnpmw.cmd for /f commands recognised: " + found);
+            }
+        }
+    }
+
+    // a subroutine label reached by falling through from the code above runs it by accident
+    @Test
+    void cmdSubroutineLabelsAreNotReachedByFallThrough() {
+        Path root = GeneratedTrees.root();
+        for (String cmd : List.of("mvnw.cmd", "pnpmw.cmd")) {
+            List<String> batch = batchLines(root.resolve(cmd));
+            Set<String> callTargets = new HashSet<>();
+            for (String line : batch) {
+                if (isCodeLine(line)) {
+                    Matcher call = CALL_TARGET.matcher(line.trim());
+                    while (call.find()) {
+                        callTargets.add(call.group(1).toLowerCase());
+                    }
+                }
+            }
+            if (cmd.equals("pnpmw.cmd")) {
+                callTargets.addAll(Set.of("install", "run"));
+                assertTrue(callTargets.contains("check"), "pnpmw.cmd calls :check: " + callTargets);
+            }
+            for (int i = 0; i < batch.size(); i++) {
+                Matcher label = LABEL.matcher(batch.get(i).trim());
+                if (!label.matches() || !callTargets.contains(label.group(1).toLowerCase())) {
+                    continue;
+                }
+                String previous = previousCodeLine(batch, i);
+                assertTrue(previous.matches("(?i)(exit\\s+/b\\b.*|goto\\s+.*)"),
+                        cmd + ": the code before :" + label.group(1) + " can fall through into it: '" + previous + "'");
+            }
+        }
+        String lastLabel = null;
+        for (String line : batchLines(root.resolve("pnpmw.cmd"))) {
+            Matcher label = LABEL.matcher(line.trim());
+            if (label.matches()) {
+                lastLabel = label.group(1);
+            }
+        }
+        assertEquals("run", lastLabel, "pnpmw.cmd: :run is the last label");
+    }
+
+    // ESM is the canonical pnpmw.cmd: the JSL template must not drift from it
+    @Test
+    void pnpmwCmdTemplateIsByteIdenticalToTheEsmOne() throws IOException {
+        Path jsl = GeneratedTrees.basedir().getParent()
+                .resolve("judo-jsl-fullstack-karaf-project-template-root/src/main/resources/pnpmw.cmd.hbs");
+        Path esm = GeneratedTrees.basedir().getParent().getParent()
+                .resolve("judo-esm-fullstack-project-template/judo-esm-fullstack-project-template-root/src/main/resources/pnpmw.cmd.hbs");
+        assertTrue(Files.isRegularFile(jsl), "JSL template: " + jsl);
+        assumeTrue(Files.isRegularFile(esm), "ESM sibling checkout not present, byte comparison skipped: " + esm);
+        assertTrue(java.util.Arrays.equals(Files.readAllBytes(esm), Files.readAllBytes(jsl)),
+                "pnpmw.cmd.hbs differs from the canonical ESM template " + esm);
     }
 }

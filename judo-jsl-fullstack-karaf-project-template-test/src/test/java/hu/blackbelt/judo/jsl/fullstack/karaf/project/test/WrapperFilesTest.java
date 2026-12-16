@@ -39,6 +39,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
@@ -81,7 +82,6 @@ class WrapperFilesTest {
         Path root = GeneratedTrees.root();
         Path mvnw = root.resolve("mvnw");
         assertTrue(Files.isRegularFile(mvnw), "mvnw");
-        assertTrue(Files.getPosixFilePermissions(mvnw).contains(PosixFilePermission.OWNER_EXECUTE), "mvnw is executable");
         assertTrue(Files.isRegularFile(root.resolve("mvnw.cmd")), "mvnw.cmd");
         Path properties = root.resolve(".mvn/wrapper/maven-wrapper.properties");
         assertTrue(Files.isRegularFile(properties), "maven-wrapper.properties");
@@ -94,6 +94,9 @@ class WrapperFilesTest {
         for (String file : List.of("mvnw", "mvnw.cmd", ".mvn/wrapper/maven-wrapper.properties")) {
             assertTrue(tracked.containsKey(file), file + " is tracked in .generated-files: " + tracked.keySet());
         }
+        // last: the POSIX permission check skips the test on Windows (the other assertions have run by then)
+        assumeFalse(System.getProperty("os.name", "").toLowerCase().startsWith("windows"), "POSIX permissions: not on Windows");
+        assertTrue(Files.getPosixFilePermissions(mvnw).contains(PosixFilePermission.OWNER_EXECUTE), "mvnw is executable");
     }
 
     // TP-3: mavenVersion / mavenRepoUrl parameters (the TP-2 variant)
