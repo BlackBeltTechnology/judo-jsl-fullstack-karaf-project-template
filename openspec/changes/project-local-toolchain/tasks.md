@@ -25,16 +25,17 @@ Verify with `./mvnw clean install` in the template repo. **No in-module test exe
 - [x] 4.1.12 Add itest test: pnpmw behaviour — copy harness glue from the smoke-run step; Triple: decoys, fixture module / `pnpmw -v`, `-C <fixture> exec node -v`, exit 3, `packageManager: pnpm@9.0.0`, fresh/reuse/stale `.nodejs`, unreachable repo / no JDK, `MAVEN_ARGS -o` / as TP-38…TP-45 (test-plan #TP-46)
 - [x] 4.1.13 Add unit test: generated docs/scripts wrapper-only — copy harness glue from ESM `PipelineLayoutTest.java`; Triple: JSL / scan READMEs, keycloak script, usage / no bare tool commands, `mvnd` only with `JUDO_MVN` (test-plan #TP-66)
 - [x] 4.1.14 Add unit test: generated Windows batch files are complete — static check (orchestrator review finding): every `call`/`goto` label exists, `pnpmw.cmd` runs `pnpm.cjs` with `%*` and passes `%ERRORLEVEL%` on, `mvnw.cmd` hands over with `%*` (test-plan #TP-12 companion; Windows runtime stays manual-only)
+- [x] 4.1.15 Add itest test (added with the implementation, not failed-first): later `ignoredFiles` change applies in one `./judo.sh generate-root` with real Maven — mirrors ESM TP-10 for the JSL `refresh_root_gitignore` (spec "Later regenerations stay clean"; no JSL TP row)
 
 ### 4.2 Implementation (D8 = D1–D6 + docs)
-- [ ] 4.2.1 Helpers in `-common`: `mavenVersion`, `mavenRepoUrl`, node/pnpm/plugin defaults, `sdkmanJava`/`sdkmanMvnd`. Verify the helper-backed render checks.
-- [ ] 4.2.2 Root templates: `mvnw*`, wrapper properties, `pnpmw*`, `gitattributes` (+ fragment hook), templated `sdkmanrc`, with contents identical to ESM. Delete the unregistered application `sdkmanrc`. Verify TP-3, TP-12, TP-30.
-- [ ] 4.2.3 Register the new root outputs in the root `fullstack-project.yaml` with executable bits (registry change, separate task). Verify TP-3, TP-7.
-- [ ] 4.2.4 Root `pom.xml.hbs` `ignoredFiles` + 7 files. Verify TP-7.
-- [ ] 4.2.5 `judo.sh.hbs`: same changes as ESM 3.3.7. Verify TP-20, TP-25, TP-27, TP-34.
-- [ ] 4.2.6 Application poms (`frontend-react`, `e2e`): versions from the shared default; e2e keeps `.nodejs/e2e`; e2e generator gets `nodeVersion`/`pnpmVersion`. Verify TP-36.
-- [ ] 4.2.7 READMEs and `keycloak-theme/test-theme-with-compose.sh` wrapper-only. Verify TP-66.
-- [ ] 4.2.8 Repo `.gitattributes` + renormalisation. Verify TP-15.
+- [x] 4.2.1 Helpers in `-common`: `mavenVersion`, `mavenRepoUrl`, node/pnpm/plugin defaults, `sdkmanJava`/`sdkmanMvnd`. Verify the helper-backed render checks.
+- [x] 4.2.2 Root templates: `mvnw*`, wrapper properties, `pnpmw*`, `gitattributes` (+ fragment hook), templated `sdkmanrc`, with contents identical to ESM. Delete the unregistered application `sdkmanrc`. Verify TP-3, TP-12, TP-30.
+- [x] 4.2.3 Register the new root outputs in the root `fullstack-project.yaml` with executable bits (registry change, separate task). Verify TP-3, TP-7.
+- [x] 4.2.4 Root `pom.xml.hbs` `ignoredFiles` + 7 files. Verify TP-7.
+- [x] 4.2.5 `judo.sh.hbs`: same changes as ESM 3.3.7. Verify TP-20, TP-25, TP-27, TP-34.
+- [x] 4.2.6 Application poms (`frontend-react`, `e2e`): versions from the shared default; e2e keeps `.nodejs/e2e`; e2e generator gets `nodeVersion`/`pnpmVersion`. Verify TP-36.
+- [x] 4.2.7 READMEs and `keycloak-theme/test-theme-with-compose.sh` wrapper-only. Verify TP-66.
+- [x] 4.2.8 Repo `.gitattributes` + renormalisation. Verify TP-15.
 - [ ] 4.2.9 Module OpenSpec change with deltas for `root-templates`, `application-templates`, `template-helpers`, `template-integration-tests`, and release notes (same upgrade text as ESM, no custom-frontend part). Verify `openspec validate --strict` in the module.
 - [ ] 4.2.10 Full `./mvnw clean install` green; update directory `AGENTS.md` rows.
 

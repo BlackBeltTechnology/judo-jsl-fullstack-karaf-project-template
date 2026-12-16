@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -192,5 +193,62 @@ class JudoShSmokeTest {
         for (String line : sdk) {
             assertEquals(env.project.toRealPath(), Path.of(cwdOf(line)).toRealPath(), line);
         }
+    }
+
+    /** The generator block of the project's root .gitignore. */
+    static List<String> block(SmokeEnv env) {
+        return GeneratedTrees.generatorBlock(GeneratedTrees.read(env.project.resolve(".gitignore")));
+    }
+
+    static int count(String text, String needle) {
+        String plain = text.replaceAll("\u001B\\[[0-9;]*m", "");
+        int count = 0;
+        for (int at = plain.indexOf(needle); at >= 0; at = plain.indexOf(needle, at + 1)) {
+            count++;
+        }
+        return count;
+    }
+
+    // spec "Later regenerations stay clean" (TP-10 for ESM; JSL has no TP row of its own, same contract): a later change of
+    // the template's exclusion list applies in one generate-root, without a stale .gitignore checksum
+    @Test
+    void laterExclusionChangesApplyInOneRun() throws Exception {
+        // real Maven, no recorder: a replaced mvnw would be a modified tracked file. The pom's template and generator
+        // versions are set for this run: the in-tree template and the generator plugin of this build.
+        SmokeEnv env = SmokeEnv.create("generate-root");
+        String versions = " -Djudo-jsl-fullstack-karaf-project-template-version=" + SmokeEnv.projectVersion()
+                + " -Djudo-meta-jsl-version=" + SmokeEnv.property("smoke.judoMetaJslVersion");
+        Map<String, String> extra = SmokeEnv.vars("MAVEN_ARGS", env.env.get("MAVEN_ARGS") + versions);
+
+        SmokeEnv.Result first = env.run(env.other, extra, judoSh(env.project, "generate-root"));
+        assertEquals(0, first.exit(), SmokeEnv.describe(first));
+        List<String> before = block(env);
+        assertTrue(before.contains("README.adoc"), "README.adoc is listed (not on the exclusion list): " + before);
+        for (String file : WrapperFilesTest.TOOLCHAIN_FILES) {
+            assertFalse(before.contains(file), file + " is committed: " + before);
+        }
+
+        // the template now excludes README.adoc as well: a project override of the root pom template stands for it
+        Path template = GeneratedTrees.basedir().getParent()
+                .resolve("judo-jsl-fullstack-karaf-project-template-root/src/main/resources/pom.xml.hbs");
+        String patched = Files.readString(template).replaceFirst("(<ignoredFiles>[^<]*)(</ignoredFiles>)", "$1,README.adoc$2");
+        assertNotEquals(Files.readString(template), patched, "ignoredFiles patched");
+        Files.writeString(env.project.resolve("generator-overrides/pom.xml.hbs"), patched);
+
+        SmokeEnv.Result second = env.run(env.other, extra, judoSh(env.project, "generate-root"));
+        assertEquals(0, second.exit(), SmokeEnv.describe(second));
+        // the first Maven run synchronises with the pom it started with, the second one with the regenerated pom
+        assertEquals(2, count(second.out(), "synchronizeGitignore (synchronize-root-gitignore)"),
+                "generation and one more sync/checksum run: " + SmokeEnv.describe(second));
+        assertEquals(1, count(second.out(), "(generate-root)"), "generated once");
+        assertFalse(block(env).contains("README.adoc"), "the new exclusion applies in this very run: " + block(env));
+        assertTrue(Files.readString(env.project.resolve("pom.xml")).contains("README.adoc</ignoredFiles>"),
+                "the regenerated pom carries the new entry");
+
+        // no stale .gitignore checksum: it matches the file and the next run raises no checksum error
+        assertEquals(WrapperFilesTest.md5(env.project.resolve(".gitignore")),
+                GeneratedTrees.trackedFiles(env.project).get(".gitignore"));
+        SmokeEnv.Result third = env.run(env.other, extra, judoSh(env.project, "generate-root"));
+        assertEquals(0, third.exit(), SmokeEnv.describe(third));
     }
 }

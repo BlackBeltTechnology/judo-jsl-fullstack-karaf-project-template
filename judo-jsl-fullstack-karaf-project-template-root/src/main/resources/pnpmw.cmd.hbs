@@ -1,0 +1,88 @@
+@echo off
+rem ----------------------------------------------------------------------------
+rem pnpmw.cmd: the pnpm wrapper of this JUDO project for the Windows command prompt (generated, do not edit).
+rem
+rem Runs the pinned pnpm on the pinned Node from the project's .nodejs\ directory, in the caller's working directory,
+rem with the arguments unchanged and pnpm's exit code. Node, pnpm and the frontend-maven-plugin version below come
+rem from the nodeVersion / pnpmVersion generator parameters (generator-parameter.properties); change them there and
+rem regenerate the project root (judo.sh generate-root), never here.
+rem
+rem When .nodejs\ is missing or holds other versions, they are installed through the project's mvnw.cmd (the same
+rem frontend-maven-plugin the Maven build uses); MAVEN_ARGS is inherited and the output of the installation goes to
+rem stderr. That needs a JDK (JAVA_HOME or java on the PATH). A global node or pnpm is never used, and a
+rem "packageManager" field of a package.json never switches the pnpm version.
+rem Unlike the POSIX pnpmw this batch file cannot exec: Ctrl-C asks "Terminate batch job (Y/N)?" as for any .cmd.
+rem ----------------------------------------------------------------------------
+setlocal EnableExtensions DisableDelayedExpansion
+
+set "PNPMW_NODE_VERSION={{{ toolchainNodeVersion }}}"
+set "PNPMW_PNPM_VERSION={{{ toolchainPnpmVersion }}}"
+set "PNPMW_FRONTEND_PLUGIN_VERSION={{{ toolchainFrontendPluginVersion }}}"
+
+rem Before any pnpm runs: pnpm 10 would download and re-execute the version a package.json "packageManager" names.
+set "npm_config_manage_package_manager_versions=false"
+
+rem The project root is where this script lives.
+set "PROJECT_ROOT=%~dp0"
+if "%PROJECT_ROOT:~-1%"=="\" set "PROJECT_ROOT=%PROJECT_ROOT:~0,-1%"
+set "NODEJS_DIR=%PROJECT_ROOT%\.nodejs"
+set "PNPMW_NODE=%NODEJS_DIR%\node\node.exe"
+set "PNPMW_PNPM_PACKAGE=%NODEJS_DIR%\node\node_modules\pnpm"
+set "PNPMW_PNPM_CLI=%PNPMW_PNPM_PACKAGE%\bin\pnpm.cjs"
+
+call :check
+if "%PNPMW_TOOLCHAIN_OK%"=="1" goto run
+
+call :install
+if errorlevel 1 exit /b 1
+call :check
+if "%PNPMW_TOOLCHAIN_OK%"=="1" goto run
+echo pnpmw: after the installation %NODEJS_DIR% does not hold Node v%PNPMW_NODE_VERSION% and pnpm %PNPMW_PNPM_VERSION%. 1>&2
+exit /b 1
+
+:run
+rem Scripts started by pnpm resolve "node" to the pinned one. The command line flag outranks a project .npmrc.
+set "PATH=%NODEJS_DIR%\node;%PATH%"
+"%PNPMW_NODE%" "%PNPMW_PNPM_CLI%" --config.manage-package-manager-versions=false %*
+exit /b %ERRORLEVEL%
+
+rem ----------------------------------------------------------------------------
+rem :check sets PNPMW_TOOLCHAIN_OK=1 when .nodejs\ holds the pinned node (its --version) and the pinned pnpm (the version
+rem in its package.json, pnpm itself is not run).
+rem ----------------------------------------------------------------------------
+:check
+set "PNPMW_TOOLCHAIN_OK=0"
+set "PNPMW_INSTALLED_NODE="
+set "PNPMW_INSTALLED_PNPM="
+if not exist "%PNPMW_NODE%" exit /b 0
+if not exist "%PNPMW_PNPM_PACKAGE%\package.json" exit /b 0
+pushd "%NODEJS_DIR%\node"
+for /f "delims=" %%V in ('node.exe --version 2^>nul') do if not defined PNPMW_INSTALLED_NODE set "PNPMW_INSTALLED_NODE=%%V"
+popd
+for /f "tokens=2 delims=:, " %%V in ('findstr /r /c:"^ *.version.:" "%PNPMW_PNPM_PACKAGE%\package.json"') do if not defined PNPMW_INSTALLED_PNPM set "PNPMW_INSTALLED_PNPM=%%~V"
+if not "%PNPMW_INSTALLED_NODE%"=="v%PNPMW_NODE_VERSION%" exit /b 0
+if not "%PNPMW_INSTALLED_PNPM%"=="%PNPMW_PNPM_VERSION%" exit /b 0
+set "PNPMW_TOOLCHAIN_OK=1"
+exit /b 0
+
+rem ----------------------------------------------------------------------------
+rem :install provisions the pinned node and pnpm through mvnw.cmd; its output goes to stderr (stdout carries pnpm's output
+rem only). Exit code 1 when the wrapper or a JDK is missing or the installation fails.
+rem ----------------------------------------------------------------------------
+:install
+if exist "%PROJECT_ROOT%\mvnw.cmd" goto install_have_wrapper
+echo pnpmw: %PROJECT_ROOT%\mvnw.cmd is missing; run judo.sh generate-root to generate the Maven wrapper. 1>&2
+exit /b 1
+:install_have_wrapper
+if defined JAVA_HOME goto install_have_jdk
+where java >nul 2>nul
+if not errorlevel 1 goto install_have_jdk
+echo pnpmw: installing Node v%PNPMW_NODE_VERSION% and pnpm %PNPMW_PNPM_VERSION% needs a JDK, but JAVA_HOME is not set and there is no java on the PATH. 1>&2
+echo pnpmw: select the project's JDK first: run sdk env in Git Bash in the project root, or set JAVA_HOME. 1>&2
+exit /b 1
+:install_have_jdk
+echo pnpmw: installing Node v%PNPMW_NODE_VERSION% and pnpm %PNPMW_PNPM_VERSION% into %NODEJS_DIR% through mvnw.cmd 1>&2
+call "%PROJECT_ROOT%\mvnw.cmd" -q -B -N -f "%PROJECT_ROOT%\pom.xml" com.github.eirslett:frontend-maven-plugin:%PNPMW_FRONTEND_PLUGIN_VERSION%:install-node-and-pnpm -DnodeVersion=v%PNPMW_NODE_VERSION% -DpnpmVersion=%PNPMW_PNPM_VERSION% "-DinstallDirectory=%NODEJS_DIR%" 1>&2
+if not errorlevel 1 exit /b 0
+echo pnpmw: installing the toolchain through mvnw.cmd failed, see the Maven output above; nothing global is used as a fallback. 1>&2
+exit /b 1

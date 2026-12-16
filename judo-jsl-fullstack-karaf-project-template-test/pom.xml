@@ -60,6 +60,8 @@
                                 <smoke.userSettings>[${session.request.userSettingsFile}]</smoke.userSettings>
                                 <smoke.globalSettings>[${session.request.globalSettingsFile}]</smoke.globalSettings>
                                 <smoke.offline>[${settings.offline}]</smoke.offline>
+                                <!-- the generator plugin the smoke run's generate-root resolves (a project's pom would name the released one) -->
+                                <smoke.judoMetaJslVersion>${judo-meta-jsl-version}</smoke.judoMetaJslVersion>
                             </systemPropertyVariables>
                         </configuration>
                     </execution>

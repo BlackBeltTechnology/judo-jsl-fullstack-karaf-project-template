@@ -129,10 +129,11 @@ class WindowsScriptsTest {
             }
         }
         assertTrue(run > 0, "mvnw.cmd runs Maven with %*");
-        // Maven is the last command that runs: its exit code is the one of the script; the only exit after it is the
-        // "cannot start" fallback with a non-zero code
+        // Maven is the last command that runs: its exit code is the one of the script. What follows is only the "cannot
+        // start" fallback with a non-zero code, then the end of the batch part (the rest is the embedded PowerShell part).
         List<String> rest = lines.subList(run + 1, lines.size()).stream().filter(l -> !l.isBlank()).collect(Collectors.toList());
-        assertEquals(1, rest.size(), "only the fallback follows the Maven call: " + rest);
+        assertTrue(rest.size() >= 2, "fallback and end of the batch part follow the Maven call: " + rest);
         assertTrue(rest.get(0).contains("Cannot start maven from wrapper") && rest.get(0).contains("exit /b 1"), rest.get(0));
+        assertEquals("@GOTO :EOF", rest.get(1).trim(), "the batch part ends right after the fallback");
     }
 }
