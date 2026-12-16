@@ -614,7 +614,7 @@ start_karaf () {
         export JUDO_PLATFORM_BUNDLE_WATCHER=false
     fi
     local VERSION_NUMBER
-    VERSION_NUMBER=$(project_version) || exit
+    VERSION_NUMBER=$(project_version) || exit 1
 
     if [ -f ${MODEL_DIR}/judo-karaf.env ]; then
         source ${MODEL_DIR}/judo-karaf.env
@@ -806,7 +806,7 @@ load_application_image () {
     local arch=$(get_arch)
 
     local PROJECT_VERSION
-    PROJECT_VERSION=$(project_version) || exit
+    PROJECT_VERSION=$(project_version) || exit 1
     docker load --input ${APP_DIR}/docker/target/${app_name}-application-${PROJECT_VERSION}_docker_image_${arch}.tar || exit
 }
 
