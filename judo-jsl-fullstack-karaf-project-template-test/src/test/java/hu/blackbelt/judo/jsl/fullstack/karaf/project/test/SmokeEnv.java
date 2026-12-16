@@ -317,6 +317,18 @@ final class SmokeEnv {
         return provisioned;
     }
 
+    /**
+     * Precondition of every run that executes Maven offline ({@code -o}): the outer build's local repository holds the
+     * frontend plugin with its dependencies and the node / pnpm archives (the plugin caches them there; they come from
+     * nodejs.org / the npm registry, so they cannot be resolved by a pom-level {@code dependency:get}). Done by the same
+     * online {@code ./pnpmw -v} that seeds {@link #provisionedNodejs()}, so the test does not depend on a developer's
+     * pre-populated {@code ~/.m2} or on the order the tests run in (a clean CI runner has neither).
+     */
+    SmokeEnv withWarmLocalRepository() throws Exception {
+        provisionedNodejs();
+        return this;
+    }
+
     SmokeEnv withProvisionedNodejs() throws Exception {
         copyTree(provisionedNodejs(), project.resolve(".nodejs"));
         return this;

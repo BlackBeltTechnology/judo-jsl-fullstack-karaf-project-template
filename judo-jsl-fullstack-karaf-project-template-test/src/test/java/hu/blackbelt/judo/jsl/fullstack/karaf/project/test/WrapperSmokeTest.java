@@ -175,7 +175,8 @@ class WrapperSmokeTest {
     // TP-46 (MAVEN_ARGS): MAVEN_ARGS (settings, offline) reach the provisioning call
     @Test
     void mavenSettingsPassThrough() throws Exception {
-        SmokeEnv env = SmokeEnv.create("settings").recordMaven(true);
+        SmokeEnv env = SmokeEnv.create("settings").withWarmLocalRepository().recordMaven(true);
+        // the project has no .nodejs: provisioning must be served from the (warmed) local repository, offline
         // the repository is only known through this settings file: the home of the run is empty
         Path settings = env.work.resolve("smoke-settings.xml");
         Files.writeString(settings, "<settings><localRepository>" + SmokeEnv.localRepository()
