@@ -177,11 +177,11 @@ class WrapperSmokeTest {
     void mavenSettingsPassThrough() throws Exception {
         SmokeEnv env = SmokeEnv.create("settings").withWarmLocalRepository().recordMaven(true);
         // the project has no .nodejs: provisioning must be served from the (warmed) local repository, offline
-        // the repository is only known through this settings file: the home of the run is empty
-        Path settings = env.work.resolve("smoke-settings.xml");
-        Files.writeString(settings, "<settings><localRepository>" + SmokeEnv.localRepository()
-                + "</localRepository></settings>\n");
-        String args = "-o -s " + settings;
+        // the repository is only known through this settings file: the home of the run is empty. It is a copy of the outer
+        // build's settings (same mirrors / repository ids as the warm-up, see SmokeEnv.writeSettingsLikeOuter) with the
+        // local repository set: a bare settings file makes offline resolution refuse what the warm-up cached
+        Path settings = SmokeEnv.writeSettingsLikeOuter(env.work.resolve("smoke-settings.xml"));
+        String args = "-o " + SmokeEnv.settingsArgs(settings);
         SmokeEnv.Result result = env.run(env.project, SmokeEnv.vars("MAVEN_ARGS", args), "./pnpmw", "-v");
         assertEquals(0, result.exit(), SmokeEnv.describe(result));
         assertEquals(SmokeEnv.PNPM_VERSION, result.out().trim(), SmokeEnv.describe(result));

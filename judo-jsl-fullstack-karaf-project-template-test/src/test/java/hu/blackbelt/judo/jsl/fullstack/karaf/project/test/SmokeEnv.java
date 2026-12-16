@@ -139,6 +139,33 @@ final class SmokeEnv {
         return String.join(" ", args);
     }
 
+    /**
+     * Writes a settings file for a run that passes its own {@code -s} through {@code MAVEN_ARGS}: a copy of the outer
+     * build's user settings (mirrors, servers, profiles) with {@code <localRepository>} set to the outer local repository.
+     * <p>
+     * Why a copy: Maven records, per cached artifact, the id of the repository it came from ({@code _remote.repositories})
+     * and offline resolution only accepts an artifact whose recorded id is among the ids the run resolves against - after
+     * mirroring. A bare settings file drops the outer mirror (CI: {@code judong-nexus-mirror}), so the run asks for
+     * {@code central} / {@code judo-ng} and refuses what the warm-up downloaded through the mirror.
+     */
+    static Path writeSettingsLikeOuter(Path file) throws IOException {
+        String user = optionalProperty("smoke.userSettings");
+        String xml = user != null && Files.isRegularFile(Paths.get(user))
+                ? Files.readString(Paths.get(user), StandardCharsets.UTF_8) : "<settings></settings>";
+        String localRepository = "<localRepository>" + localRepository() + "</localRepository>";
+        xml = xml.replaceAll("(?s)<!--.*?-->", "").replaceAll("(?s)<localRepository>.*?</localRepository>", "");
+        java.util.regex.Matcher root = java.util.regex.Pattern.compile("<settings\\b[^>]*+(?<!/)>").matcher(xml);
+        assertTrue(root.find(), "no <settings> element in " + (user != null ? user : "the generated default"));
+        Files.writeString(file, new StringBuilder(xml).insert(root.end(), localRepository).toString(), StandardCharsets.UTF_8);
+        return file;
+    }
+
+    /** {@code -s <settings>} plus the outer global settings (when there are any): the settings of an offline run. */
+    static String settingsArgs(Path userSettings) {
+        String global = optionalProperty("smoke.globalSettings");
+        return "-s " + userSettings + (global != null && Files.isRegularFile(Paths.get(global)) ? " -gs " + global : "");
+    }
+
     static String projectVersion() {
         return property("templateTestProjectVersion");
     }
@@ -326,6 +353,10 @@ final class SmokeEnv {
      */
     SmokeEnv withWarmLocalRepository() throws Exception {
         provisionedNodejs();
+        Path plugin = localRepository().resolve("com/github/eirslett/frontend-maven-plugin/" + ToolchainVersionsTest.PLUGIN_DEFAULT
+                + "/frontend-maven-plugin-" + ToolchainVersionsTest.PLUGIN_DEFAULT + ".jar");
+        assertTrue(Files.isRegularFile(plugin), "the warm-up (./pnpmw -v) did not leave the frontend plugin in the local repository: "
+                + plugin);
         return this;
     }
 
