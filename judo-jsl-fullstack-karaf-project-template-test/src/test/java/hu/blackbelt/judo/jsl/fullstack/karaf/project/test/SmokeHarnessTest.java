@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -59,6 +60,20 @@ class SmokeHarnessTest {
         assertFalse(Files.exists(env.project.resolve("application")), "application/ is not copied");
         assertTrue(env.mavenUserHome.toFile().list().length == 0, "isolated, empty MAVEN_USER_HOME");
         assertTrue(env.env.get("MAVEN_ARGS").contains("-Dmaven.repo.local=" + SmokeEnv.localRepository()));
+    }
+
+    @Test
+    void mvndStubCanBeRemovedOrProvidedBySdkEnv() throws Exception {
+        SmokeEnv without = SmokeEnv.create("harness-nomvnd").withoutMvnd();
+        assertEquals("none", without.run(without.project, "sh", "-c", "command -v mvnd || echo none").out().trim());
+
+        SmokeEnv viaSdk = SmokeEnv.create("harness-sdkmvnd").withMvndFromSdkEnv();
+        String probe = "command -v mvnd || echo none; source \"$HOME/.sdkman/bin/sdkman-init.sh\"; sdk env; command -v mvnd";
+        SmokeEnv.Result result = viaSdk.run(viaSdk.project, "bash", "-c", probe);
+        List<String> lines = SmokeEnv.nonEmptyLines(result.out());
+        assertEquals("none", lines.get(0), "no mvnd before sdk env: " + SmokeEnv.describe(result));
+        assertEquals(viaSdk.work.resolve("sdk-candidates/mvnd/bin/mvnd").toString(), lines.get(1),
+                "sdk env puts the stub's mvnd on PATH: " + SmokeEnv.describe(result));
     }
 
     @Test

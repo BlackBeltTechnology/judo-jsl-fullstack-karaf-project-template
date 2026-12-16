@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,7 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Static contract of the generated JSL {@code judo.sh}, usage text, READMEs and helper script
  * (change project-local-toolchain, master D3/D11; test-plan TP-20, TP-66): wrapper-only commands, {@code mvnd}
- * only as the {@code JUDO_MVN} opt-in, parsing and validation before sdkman. Runtime behaviour is checked by the
+ * by default with the wrapper as {@code JUDO_MVN} switch and fallback (change mvnd-default), validation before sdkman,
+ * lazy resolution after it. Runtime behaviour is checked by the
  * smoke run ({@code JudoShSmokeTest}).
  */
 class JudoShContractTest {
@@ -99,9 +101,40 @@ class JudoShContractTest {
         throw new AssertionError("no top-level call of " + name);
     }
 
-    // TP-20
+    /** The lines of a script that call (not define) {@code name}, with their 0-based indexes. */
+    static List<Integer> callLines(String script, String name) {
+        List<String> lines = script.lines().collect(Collectors.toList());
+        List<Integer> result = new ArrayList<>();
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.trim().equals(name) || line.trim().startsWith(name + " ") && !line.contains("()")) {
+                result.add(i);
+            }
+        }
+        return result;
+    }
+
+    /** The first line (0-based) of the script that contains {@code needle}, outside comments. */
+    static int firstLine(String script, String needle) {
+        List<String> lines = script.lines().collect(Collectors.toList());
+        for (int i = 0; i < lines.size(); i++) {
+            if (!lines.get(i).trim().startsWith("#") && lines.get(i).contains(needle)) {
+                return i;
+            }
+        }
+        throw new AssertionError("no line with " + needle);
+    }
+
+    /** The top-level block {@code if [ $flag -eq 1 ]; then ... fi} of the main program. */
+    static String block(String script, String flag) {
+        java.util.regex.Matcher m = Pattern.compile("(?s)\nif \\[ \\$" + flag + " -eq 1 \\]; then\n(.*?)\nfi\n").matcher(script);
+        assertTrue(m.find(), "top-level block of " + flag);
+        return m.group(1);
+    }
+
+    // TP-20 (mvnd default: change mvnd-default)
     @Test
-    void noGlobalMvnAndMvndOnlyInTheOptInBranch() {
+    void noGlobalMvnAndMvndOnlyInTheSelection() {
         String script = judoSh();
         assertFalse(script.contains("install_maven_wrapper"), "dead install_maven_wrapper removed");
 
@@ -116,10 +149,10 @@ class JudoShContractTest {
             }
         });
         assertTrue(bare.isEmpty(), "bare mvn/pnpm/npm/npx command:\n" + String.join("\n", bare));
-        // mvnd is named only where JUDO_MVN is validated (the case pattern of the selection function)
-        List<String> selection = function(script, "resolve_maven");
+        // mvnd is named only where JUDO_MVN is validated and resolved (the two selection functions)
+        List<String> selection = new ArrayList<>(function(script, "validate_judo_mvn"));
+        selection.addAll(function(script, "resolve_maven"));
         List<String> outside = stray.stream().filter(l -> {
-            int n = Integer.parseInt(l.substring(0, l.indexOf(':')));
             String text = l.substring(l.indexOf(':') + 2);
             return selection.stream().map(String::trim).noneMatch(s -> s.equals(text));
         }).collect(Collectors.toList());
@@ -133,27 +166,93 @@ class JudoShContractTest {
                 throw new AssertionError("daemon command outside stop_maven_daemon at line " + number + ": " + line);
             }
         });
+
+        // helpers stay on the project's wrapper: version evaluation and the gitignore/checksum refresh
+        for (String helper : List.of("project_version", "refresh_root_gitignore")) {
+            String body = String.join("\n", function(script, helper));
+            assertTrue(body.contains("\"$PROJECT_ROOT/mvnw\""), helper + " uses the project's mvnw: " + body);
+            assertFalse(body.contains("$MVN\""), helper + " does not use the selected Maven: " + body);
+        }
     }
 
+    // M1: JUDO_MVN is validated (syntax only) before the no-argument usage, the profile and sdkman
     @Test
-    void parsingAndJudoMvnValidationPrecedeSdkman() {
+    void judoMvnValidationComesFirst() {
         String script = judoSh();
+        int validate = topLevelCall(script, "validate_judo_mvn");
+        int help = firstLine(script, "[ $# -eq 0 ] && print-help");
+        int envArgs = topLevelCall(script, "parse_env_args");
+        int profile = firstLine(script, "source ${MODEL_DIR}/${profile}.properties");
         int parse = topLevelCall(script, "parse_command_args");
-        int resolve = topLevelCall(script, "resolve_maven");
         int sdkman = topLevelCall(script, "setup_sdkman");
+        assertTrue(validate < help, "validate_judo_mvn before the no-argument usage");
+        assertTrue(validate < envArgs && validate < profile, "validate_judo_mvn before the profile is read");
+        assertTrue(validate < sdkman, "validate_judo_mvn before setup_sdkman");
         assertTrue(parse < sdkman, "parse_command_args before setup_sdkman");
-        assertTrue(resolve < sdkman, "resolve_maven (JUDO_MVN validation) before setup_sdkman");
+        List<String> validation = function(script, "validate_judo_mvn");
+        assertTrue(validation.stream().noneMatch(l -> l.contains("command -v") || l.contains("-x ")),
+                "validation is syntax only, it looks for no executable: " + validation);
         List<String> sdkmanFunction = function(script, "setup_sdkman");
         assertTrue(sdkmanFunction.stream().anyMatch(l -> l.contains("JUDO_SDKMAN")), "JUDO_SDKMAN switch");
         assertTrue(sdkmanFunction.stream().anyMatch(l -> l.contains("sdk env")), "sdk env");
         assertFalse(sdkmanFunction.stream().anyMatch(l -> l.contains("sdk selfupdate")), "no selfupdate");
     }
 
+    // M1: resolve_maven is lazy and printed once; it runs only right before the first Maven invocation, after sdkman
+    @Test
+    void mavenIsResolvedLazilyAfterSdkman() {
+        String script = judoSh();
+        assertTrue(function(script, "resolve_maven").stream().anyMatch(l -> l.contains("MVN_RESOLVED")),
+                "resolve_maven has a once-only guard");
+        assertTrue(script.lines().noneMatch(l -> l.equals("resolve_maven")), "no top-level resolution");
+        assertFalse(block(script, "versionOnly").contains("resolve_maven"), "version resolves nothing");
+
+        // every function and block that runs Maven resolves first
+        for (String function : List.of("build", "upgrade_postgresql_schema")) {
+            List<String> body = function(script, function);
+            int resolve = IntStream.range(0, body.size()).filter(i -> body.get(i).trim().equals("resolve_maven")).findFirst().orElse(-1);
+            int use = IntStream.range(0, body.size())
+                    .filter(i -> body.get(i).contains("\"$MVN\"") || body.get(i).trim().equals("stop_maven_daemon")).findFirst().orElse(-1);
+            assertTrue(resolve >= 0 && use > resolve, function + ": resolve_maven before the first Maven invocation");
+        }
+        // install_bundles (a Maven invocation) is only reached from build
+        assertEquals(1, callLines(script, "install_bundles").size());
+        assertTrue(function(script, "build").stream().anyMatch(l -> l.trim().equals("install_bundles")));
+        int sdkman = script.indexOf("\nsetup_sdkman\n");
+        assertTrue(sdkman > 0, "top-level setup_sdkman");
+        for (String flag : List.of("update", "generateRoot", "generate")) {
+            String block = block(script, flag);
+            assertTrue(script.indexOf(block) > sdkman, flag + ": handled after setup_sdkman");
+            int resolve = block.indexOf("resolve_maven\n");
+            assertTrue(resolve >= 0, flag + " resolves");
+            assertTrue(resolve < block.indexOf("stop_maven_daemon") && resolve < block.indexOf("\"$MVN\""),
+                    flag + ": resolve_maven before the daemon stop and the first Maven invocation");
+        }
+        // update: sdkman refreshed first, then resolve (mvnd may have been installed by the refresh)
+        String update = block(script, "update");
+        assertTrue(update.indexOf("sdkman_selfupdate") >= 0 && update.indexOf("sdkman_selfupdate") < update.indexOf("resolve_maven"),
+                "update: sdkman_selfupdate before resolve_maven");
+    }
+
+    // M1/M4: the selection itself
+    @Test
+    void selectionFollowsTheDesign() {
+        String resolve = String.join("\n", function(judoSh(), "resolve_maven"));
+        assertTrue(resolve.contains("command -v mvnd"), "unset: mvnd when available: " + resolve);
+        assertTrue(resolve.contains("mvnd.cmd"), "MSYS: mvnd.cmd");
+        assertTrue(resolve.contains("cygpath -u"), "MSYS: backslash paths are normalised");
+        assertTrue(resolve.contains("JUDO_MVN=mvnw"), "failure and fallback name the wrapper switch");
+        assertTrue(resolve.contains("\"$PROJECT_ROOT/mvnw\""), "the wrapper is the project root's");
+        resolve.lines().filter(l -> l.contains("echo") && l.contains("JUDO_MVN") && !l.contains(">&2")).forEach(l -> {
+            throw new AssertionError("a JUDO_MVN message not on stderr: " + l);
+        });
+    }
+
     // JUDO_MVN is validated before anything else runs: before judo.properties / profile files are sourced and before sdkman
     @Test
     void judoMvnValidationPrecedesPropertiesAndSdkman() {
         String script = judoSh();
-        int resolve = topLevelCall(script, "resolve_maven");
+        int validate = topLevelCall(script, "validate_judo_mvn");
         int envArgs = topLevelCall(script, "parse_env_args");
         int parse = topLevelCall(script, "parse_command_args");
         int sdkman = topLevelCall(script, "setup_sdkman");
@@ -166,9 +265,9 @@ class JudoShContractTest {
             }
         }
         assertTrue(firstSource > 0, "judo.properties / profile is sourced at top level");
-        assertTrue(resolve < envArgs, "resolve_maven before parse_env_args");
-        assertTrue(resolve < firstSource, "resolve_maven before the properties / profile are sourced");
-        assertTrue(resolve < parse && resolve < sdkman, "resolve_maven before parse_command_args and setup_sdkman");
+        assertTrue(validate < envArgs, "validate_judo_mvn before parse_env_args");
+        assertTrue(validate < firstSource, "validate_judo_mvn before the properties / profile are sourced");
+        assertTrue(validate < parse && validate < sdkman, "validate_judo_mvn before parse_command_args and setup_sdkman");
     }
 
     // a failure of a command substitution must not be masked by "local": declaration and assignment are separate
@@ -183,13 +282,20 @@ class JudoShContractTest {
         assertTrue(masked.isEmpty(), "local/export X=$(cmd) || ... masks the status of cmd:\n" + String.join("\n", masked));
     }
 
-    // spec scenario "Help text documents the opt-in" (TP-28 for ESM)
+    // spec scenario "Help text documents the selection" (TP-28 for ESM; change mvnd-default: mvnd default, embedded Maven,
+    // ./mvnw fallback, JUDO_MVN=mvnw)
     @Test
     void usageDocumentsJudoMvn() {
         String usage = String.join("\n", function(judoSh(), "print-help"));
         assertTrue(usage.contains("JUDO_MVN"), usage);
-        assertTrue(usage.contains("mvnw"), "mvnw default named");
+        assertTrue(usage.contains("mvnd"), "mvnd named");
+        assertTrue(usage.toLowerCase().contains("default"), "mvnd named as the default");
+        assertTrue(usage.contains("./mvnw"), "./mvnw named");
+        assertTrue(usage.toLowerCase().contains("falls back") || usage.toLowerCase().contains("fallback"), "the ./mvnw fallback");
+        assertTrue(usage.contains("JUDO_MVN=mvnw"), "the wrapper switch");
         assertTrue(usage.toLowerCase().contains("embedded maven"), "mvnd uses its own embedded Maven");
+        assertFalse(usage.contains("JUDO_MVN=mvnd") && usage.contains("instead of the project's Maven wrapper"),
+                "the opt-in wording of JNG-6469 is gone");
         assertTrue(usage.contains("JUDO_SDKMAN"), "JUDO_SDKMAN named");
         assertTrue(usage.contains("version"), "version command documented");
     }
@@ -234,5 +340,19 @@ class JudoShContractTest {
             }
         });
         assertTrue(problems.isEmpty(), String.join("\n", problems));
+    }
+
+    // change mvnd-default: the generated docs name mvnd as the judo.sh default and JUDO_MVN=mvnw as the wrapper switch
+    @Test
+    void docsDescribeTheMvndDefaultAndTheWrapperSwitch() throws Exception {
+        for (String name : List.of("README.adoc", "application/README.adoc")) {
+            List<String> lines = Files.readAllLines(GeneratedTrees.root().resolve(name));
+            assertTrue(lines.stream().anyMatch(l -> MVND.matcher(l).find() && l.contains("JUDO_MVN") && l.toLowerCase().contains("default")),
+                    name + ": a line names mvnd as the judo.sh default together with JUDO_MVN");
+            assertTrue(lines.stream().anyMatch(l -> l.contains("JUDO_MVN=mvnw") && l.contains("./mvnw")),
+                    name + ": a line names JUDO_MVN=mvnw and ./mvnw");
+            assertTrue(lines.stream().noneMatch(l -> l.contains("JUDO_MVN=mvnd") && l.contains("instead of")),
+                    name + ": no opt-in wording");
+        }
     }
 }

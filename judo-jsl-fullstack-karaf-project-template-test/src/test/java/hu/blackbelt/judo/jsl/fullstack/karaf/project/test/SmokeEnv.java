@@ -276,9 +276,41 @@ final class SmokeEnv {
                 "    return 1",
                 "  fi",
                 "  if [ \"$1\" = env ] && [ \"$2\" = install ]; then touch \"$SMOKE_LOGS/sdk.installed\"; fi",
+                "  if [ \"$1\" = selfupdate ]; then touch \"$SMOKE_LOGS/sdk.selfupdated\"; fi",
+                "  if [ \"$1\" = env ] && [ -n \"$SMOKE_SDK_MVND_DIR\" ] \\",
+                "     && { [ -z \"$SMOKE_SDK_MVND_AFTER_SELFUPDATE\" ] || [ -f \"$SMOKE_LOGS/sdk.selfupdated\" ]; }; then",
+                "    PATH=\"$SMOKE_SDK_MVND_DIR:$PATH\"; export PATH",
+                "  fi",
                 "  return 0",
                 "}",
                 ""));
+    }
+
+    /** Without a global {@code mvnd}: the stub is removed from the isolated {@code PATH} (a machine without mvnd). */
+    SmokeEnv withoutMvnd() throws IOException {
+        Files.deleteIfExists(bin.resolve("mvnd"));
+        return this;
+    }
+
+    /**
+     * {@code mvnd} only where sdkman puts it: no {@code mvnd} on the isolated {@code PATH}; the stub's {@code sdk env}
+     * (and {@code sdk env install}) prepends the directory of a recording {@code mvnd} to {@code PATH}, as the real
+     * {@code sdk env} does for the candidate pinned in {@code .sdkmanrc}. Needs {@code JUDO_SDKMAN} unset for the run.
+     */
+    SmokeEnv withMvndFromSdkEnv() throws IOException {
+        return withMvndFromSdkEnv(false);
+    }
+
+    /** As {@link #withMvndFromSdkEnv()}; with {@code onlyAfterSelfupdate} {@code sdk env} provides mvnd only after a {@code sdk selfupdate}. */
+    SmokeEnv withMvndFromSdkEnv(boolean onlyAfterSelfupdate) throws IOException {
+        withoutMvnd();
+        if (onlyAfterSelfupdate) {
+            env.put("SMOKE_SDK_MVND_AFTER_SELFUPDATE", "1");
+        }
+        Path dir = Files.createDirectories(work.resolve("sdk-candidates/mvnd/bin"));
+        script(dir.resolve("mvnd"), "echo \"mvnd|$PWD|$*\" >> \"$SMOKE_LOGS/mvnd.log\"\nexit 0\n");
+        env.put("SMOKE_SDK_MVND_DIR", dir.toString());
+        return this;
     }
 
     /** Without any sdkman: no {@code $HOME/.sdkman}. */
