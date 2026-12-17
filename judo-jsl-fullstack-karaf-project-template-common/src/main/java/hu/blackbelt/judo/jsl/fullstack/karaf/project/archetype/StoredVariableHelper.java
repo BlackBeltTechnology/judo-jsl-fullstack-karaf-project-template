@@ -36,6 +36,22 @@ public class StoredVariableHelper extends StaticMethodValueResolver {
     public static final String AUTHENTICATION_URL = "authenticationUrl";
     public static final String SPECIFICATION_VERSION_NUMBER = "specificationVersionNumber";
 
+    /** Toolchain parameters (change project-local-toolchain, master D1/D4/D6); one default each, defined here only. */
+    public static final String MAVEN_VERSION = "mavenVersion";
+    public static final String MAVEN_REPO_URL = "mavenRepoUrl";
+    public static final String NODE_VERSION = "nodeVersion";
+    public static final String PNPM_VERSION = "pnpmVersion";
+    public static final String SDKMAN_JAVA = "sdkmanJava";
+    public static final String SDKMAN_MVND = "sdkmanMvnd";
+
+    public static final String DEFAULT_MAVEN_VERSION = "3.9.10";
+    public static final String DEFAULT_MAVEN_REPO_URL = "https://repo.maven.apache.org/maven2";
+    public static final String DEFAULT_NODE_VERSION = "24.13.1";
+    public static final String DEFAULT_PNPM_VERSION = "10.15.0";
+    public static final String DEFAULT_FRONTEND_PLUGIN_VERSION = "1.12.1";
+    public static final String DEFAULT_SDKMAN_JAVA = "21.0.7-zulu";
+    public static final String DEFAULT_SDKMAN_MVND = "1.0.2";
+
     public static void bindContext(Map<String, ?> context) {
         ThreadLocalContextHolder.bindContext(context);
     }
@@ -161,6 +177,53 @@ public class StoredVariableHelper extends StaticMethodValueResolver {
             return true;
         }
         return Boolean.parseBoolean((String) ThreadLocalContextHolder.getVariable(GENERATE_DEFAULT_WEBROOT_CONTENT));
+    }
+
+    // ---------- toolchain defaults and parameters (master D1/D4/D6) ----------
+
+    private static String parameterOrDefault(String name, String defaultValue) {
+        Object value = ThreadLocalContextHolder.getVariable(name);
+        String text = value == null ? null : String.valueOf(value);
+        return text == null || text.isBlank() ? defaultValue : text.trim();
+    }
+
+    /** Maven version the generated wrapper downloads: {@code mavenVersion}, default {@value #DEFAULT_MAVEN_VERSION}. */
+    public static synchronized String toolchainMavenVersion() {
+        return parameterOrDefault(MAVEN_VERSION, DEFAULT_MAVEN_VERSION);
+    }
+
+    /** Repository the wrapper downloads Maven from: {@code mavenRepoUrl} without trailing slash, default Maven Central. */
+    public static synchronized String toolchainMavenRepoUrl() {
+        String url = parameterOrDefault(MAVEN_REPO_URL, DEFAULT_MAVEN_REPO_URL);
+        while (url.endsWith("/")) {
+            url = url.substring(0, url.length() - 1);
+        }
+        return url;
+    }
+
+    /** Node version of every generated pin: {@code nodeVersion}, default {@value #DEFAULT_NODE_VERSION}. */
+    public static synchronized String toolchainNodeVersion() {
+        return parameterOrDefault(NODE_VERSION, DEFAULT_NODE_VERSION);
+    }
+
+    /** pnpm version of every generated pin: {@code pnpmVersion}, default {@value #DEFAULT_PNPM_VERSION}. */
+    public static synchronized String toolchainPnpmVersion() {
+        return parameterOrDefault(PNPM_VERSION, DEFAULT_PNPM_VERSION);
+    }
+
+    /** The frontend-maven-plugin version used by every pom and by {@code pnpmw} (one literal, defined here). */
+    public static synchronized String toolchainFrontendPluginVersion() {
+        return DEFAULT_FRONTEND_PLUGIN_VERSION;
+    }
+
+    /** JDK pinned in {@code .sdkmanrc}: {@code sdkmanJava}, default {@value #DEFAULT_SDKMAN_JAVA}. */
+    public static synchronized String toolchainSdkmanJava() {
+        return parameterOrDefault(SDKMAN_JAVA, DEFAULT_SDKMAN_JAVA);
+    }
+
+    /** mvnd pinned in {@code .sdkmanrc}: {@code sdkmanMvnd}, default {@value #DEFAULT_SDKMAN_MVND}. */
+    public static synchronized String toolchainSdkmanMvnd() {
+        return parameterOrDefault(SDKMAN_MVND, DEFAULT_SDKMAN_MVND);
     }
 
     public static synchronized Boolean isGenerateOpenApiAnnotations() {

@@ -11,7 +11,7 @@
 
     <properties>
         <judo-meta-ui-version>{{ judoMetaUiVersion }}</judo-meta-ui-version>
-        <frontend-maven-plugin-version>1.12.1</frontend-maven-plugin-version>
+        <frontend-maven-plugin-version>{{ toolchainFrontendPluginVersion }}</frontend-maven-plugin-version>
         <ui-model>${basedir}/model/{{ model.name }}-ui.model</ui-model>
 
         <judo-ui-react-template-version>{{ judoUiReactTemplateVersion }}</judo-ui-react-template-version>
@@ -19,8 +19,8 @@
         <judo-ui-e2e-template-version>{{ judoUiE2eTemplateVersion }}</judo-ui-e2e-template-version>
 
 
-        <node-version>{{# if nodeVersion }}{{ nodeVersion }}{{ else }}24.13.1{{/ if}}</node-version>
-        <pnpm-version>{{# if pnpmVersion }}{{ pnpmVersion }}{{ else }}10.15.0{{/ if}}</pnpm-version>
+        <node-version>{{ toolchainNodeVersion }}</node-version>
+        <pnpm-version>{{ toolchainPnpmVersion }}</pnpm-version>
 
         <!--
             Own Node/pnpm install, separate from frontend-react (${maven.multiModuleProjectDirectory}/.nodejs):

@@ -2,8 +2,19 @@
 
 set -e
 
+# The project's Maven wrapper: the closest mvnw above this module (the project root)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$SCRIPT_DIR"
+while [[ ! -f "$PROJECT_ROOT/mvnw" && "$PROJECT_ROOT" != "/" ]]; do
+    PROJECT_ROOT="$(dirname "$PROJECT_ROOT")"
+done
+if [[ ! -f "$PROJECT_ROOT/mvnw" ]]; then
+    echo "Error: no mvnw found above $SCRIPT_DIR. Run ./judo.sh generate-root in the project root to generate the Maven wrapper."
+    exit 1
+fi
+
 # Variables
-VERSION=$(mvn help:evaluate -Dexpression=project.version -q -DforceStdout)
+VERSION=$("$PROJECT_ROOT/mvnw" -q -B -f "$SCRIPT_DIR/pom.xml" org.apache.maven.plugins:maven-help-plugin:3.2.0:evaluate -Dexpression=project.version -DforceStdout)
 THEME_ZIP="target/{{ lowerCase model.name }}{{ projectPostfix }}-keycloak-theme-$VERSION-assets.zip"
 THEME_DIR="keycloak-themes"
 COMPOSE_FILE="docker-compose.yml"
