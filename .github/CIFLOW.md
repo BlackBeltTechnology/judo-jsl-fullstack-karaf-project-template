@@ -138,7 +138,6 @@ flowchart TD
 | Workflow | Purpose |
 |----------|---------|
 | `bump-version.yml` | Automated version management |
-| `build-dependabot.yml` | Dependabot PR integration |
 | `delete-old-draft-releases.yml` | Cleanup of stale draft releases |
 | `jira-description-to-pr.yml` | Syncs JIRA issue descriptions to PR bodies |
 | `sync-labels.yml` | Synchronizes repository labels |
