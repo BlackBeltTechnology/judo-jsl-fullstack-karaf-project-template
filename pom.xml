@@ -40,7 +40,7 @@
 
         <judo-generator-commons-version>1.0.0.20261227_091210_59d6d990_develop</judo-generator-commons-version>
         <judo-meta-jsl-version>1.0.3.20261228_161439_cbb2e819_develop</judo-meta-jsl-version>
-        <judo-tatami-jsl-version>1.1.4.20261229_000605_78dd7e88_develop</judo-tatami-jsl-version>
+        <judo-tatami-jsl-version>1.1.4.20261229_045031_1772a1e7_develop</judo-tatami-jsl-version>
         <judo-version-updater-maven-plugin-version>1.0.0.20261208_194612_b6e309a3_develop</judo-version-updater-maven-plugin-version>
 
         <surefire-version>3.5.1</surefire-version>
