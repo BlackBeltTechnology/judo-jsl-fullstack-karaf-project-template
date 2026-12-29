@@ -38,6 +38,7 @@
                     <version>3.11.0</version>
                     {{# eq javaCompiler "ecj"}}
                     <configuration>
+                        <proc>full</proc>
                         <compilerId>eclipse</compilerId>
                         <source>21</source>
                         <target>21</target>
@@ -58,11 +59,12 @@
                         <dependency>
                             <groupId>org.projectlombok</groupId>
                             <artifactId>lombok</artifactId>
-                            <version>1.18.38</version>
+                            <version>1.18.48</version>
                         </dependency>
                     </dependencies>
                     {{ else javaCompiler }}
                     <configuration>
+                        <proc>full</proc>
                         <forceJavacCompilerUse>true</forceJavacCompilerUse>
                     </configuration>
                     {{/ eq }}
