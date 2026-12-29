@@ -101,7 +101,7 @@ mvn clean test -pl judo-jsl-fullstack-karaf-project-template-test -Dtest=ClassNa
 - **`judo-generator-commons`** — `StaticMethodValueResolver`, `@TemplateHelper`, `@ContextAccessor`, `ThreadLocalContextHolder`
 - **`hu.blackbelt.judo.meta.jsl.model`** — the JSL metamodel (`ModelDeclaration`, `TransferDeclaration`)
 - **Spring Expression Language 5.0.0** — SpEL-based helper and condition expressions
-- **Lombok 1.18.34** (`@Log`) · **SLF4J 2.0.16 / Logback 1.5.12** — logging
+- **Lombok 1.18.48** (`@Log`) · **SLF4J 2.0.16 / Logback 1.5.12** — logging
 
 **Build & quality**
 
@@ -109,7 +109,7 @@ mvn clean test -pl judo-jsl-fullstack-karaf-project-template-test -Dtest=ClassNa
 - Apache Felix `maven-bundle-plugin` 5.1.9 — OSGi bundle packaging
 - `flatten-maven-plugin` 1.5.0 — CI-friendly `${revision}` versioning
 - Maven Surefire 3.5.1 — test execution with JDK 21 module opens
-- JaCoCo 0.8.12 · SonarQube (`sonar-maven-plugin` 3.9.1.2184)
+- JaCoCo 0.8.16 · SonarQube (`sonar-maven-plugin` 3.9.1.2184)
 - Lombok Maven Plugin 1.18.20.0 — delombok for Javadoc generation
 
 ## Architecture pointers
