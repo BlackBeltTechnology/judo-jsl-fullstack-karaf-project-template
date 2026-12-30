@@ -227,3 +227,13 @@ WRITE discipline. kb does NOT replace grep; it goes first.
 ## commons-lang3 (JNG-6430)
 
 Helpers use `org.apache.commons.lang3.StringUtils` (`capitalize`/`uncapitalize`); root `pom.xml` shared `<dependencies>` adds `commons-lang3:3.14.0` next to `handlebars`. Was handlebars' shaded `com.github.jknack.handlebars.internal.lang3`, absent in handlebars 4.4.0 → `NoClassDefFoundError` when a newer handlebars wins on the generator classpath.
+
+<!-- dox-check -->
+## Pull request check for `AGENTS.md` rows
+
+A check fails a pull request when a changed file's row was not updated, a file has no row, or a row names a
+missing file. Run it before you push: `python3 .github/scripts/check-dox.py --base origin/develop`
+(`origin/master` in a repository without `develop`).
+
+Row still right after the change? Put this in the last lines of a commit message, only after reading the row:
+`Dox-Unchanged: <reason>`
