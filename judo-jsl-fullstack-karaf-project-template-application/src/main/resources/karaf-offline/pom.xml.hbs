@@ -37,12 +37,44 @@
                 </executions>
             </plugin>
             <plugin>
+                <!-- Karaf 4.5 lists the old JAXB packages as packages of Java, but no longer contains them. Without these
+                     lines a library that needs them is connected to an installed bundle. -->
+                <groupId>com.google.code.maven-replacer-plugin</groupId>
+                <artifactId>replacer</artifactId>
+                <version>1.5.3</version>
+                <executions>
+                    <execution>
+                        <id>remove-old-jaxb-from-jre-properties</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>replace</goal>
+                        </goals>
+                        <configuration>
+                            <ignoreMissingFile>false</ignoreMissingFile>
+                            <includes>
+                                <include>${project.build.directory}/assembly/etc/jre.properties</include>
+                            </includes>
+                            <replacements>
+                                <replacement>
+                                    <token>[ \t]*javax\.xml\.bind[^\r\n]*\r?\n</token>
+                                    <value/>
+                                </replacement>
+                            </replacements>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
                 <groupId>org.apache.karaf.tooling</groupId>
                 <artifactId>karaf-maven-plugin</artifactId>
                 <extensions>true</extensions>
                 <configuration>
                     <archiveTarGz>true</archiveTarGz>
                     <archiveZip>${karafOfflineZip}</archiveZip>
+                    <!-- Spring 5.3, not part of Karaf 4.5 -->
+                    <bootRepositories>
+                        <repository>mvn:hu.blackbelt.judo.platform/judo-platform-karaf-features/${judo-platform-version}/xml/features-spring-legacy</repository>
+                    </bootRepositories>
                     <startupFeatures>
                         <feature>eventadmin</feature>
                     </startupFeatures>
@@ -94,14 +126,6 @@
         <dependency>
             <groupId>org.apache.karaf.features</groupId>
             <artifactId>enterprise</artifactId>
-            <classifier>features</classifier>
-            <type>xml</type>
-            <scope>runtime</scope>
-            <version>${karaf-version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.apache.karaf.features</groupId>
-            <artifactId>spring-legacy</artifactId>
             <classifier>features</classifier>
             <type>xml</type>
             <scope>runtime</scope>

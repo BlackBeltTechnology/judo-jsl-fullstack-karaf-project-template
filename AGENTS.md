@@ -38,7 +38,7 @@ depending on what the consuming POM asked for.
 
 **Repository:** BlackBeltTechnology/judo-jsl-fullstack-karaf-project-template ·
 **Artifact:** `judo-jsl-fullstack-karaf-project-template-parent`
-(version `${revision}` = `1.0.0-SNAPSHOT`) · **OSGi export package:**
+(version `${revision}` = `2.0.0-SNAPSHOT`) · **OSGi export package:**
 `hu.blackbelt.judo.jsl.fullstack.project.archetype` ·
 **License:** EPL-2.0 or GPL-2.0 WITH Classpath-exception-2.0 · **Java:** 21 ·
 **Build:** Maven 3.9.4+ with wrapper.
@@ -144,7 +144,7 @@ generated project's development features).
 ## Git workflow
 
 - **Main branch:** `develop` · **Release branch:** `master` (latest released sources)
-- **Versioning:** `${revision}` = `1.0.0-SNAPSHOT`; develop builds use `major.minor.qualifier.YYYYMMDD_HHmmss_commitId_branchName`
+- **Versioning:** `${revision}` = `2.0.0-SNAPSHOT`; develop builds use `major.minor.qualifier.YYYYMMDD_HHmmss_commitId_branchName`
 - **Branching model:** GitFlow — `feature/JNG-xxx`, `release/x.y`, `bugfix/JNG-xxx`, `support/JNG-xxx`, `hotfix/JNG-xxx`
 - **Rule:** every commit must reference a JIRA ticket (`JNG-xxx`)
 
