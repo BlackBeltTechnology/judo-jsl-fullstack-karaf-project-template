@@ -65,6 +65,13 @@ class JakartaRuntimeTest {
         swagger.forEach(artifact -> assertTrue(artifact.endsWith("-jakarta"), artifact));
     }
 
+    /** The generated REST bundle imports io.swagger.v3.oas.annotations and does not resolve without it. */
+    @Test
+    void swaggerAnnotationsAreInstalled() {
+        Document features = Poms.parse(GeneratedTrees.application().resolve("karaf-features/src/main/feature/feature.xml"));
+        assertTrue(Poms.texts(features, "//bundle").contains("mvn:io.swagger.core.v3/swagger-annotations/2.2.8"));
+    }
+
     /** Karaf 4.5 has no spring-legacy features, the platform publishes them. */
     @Test
     void springFeaturesComeFromThePlatform() {
