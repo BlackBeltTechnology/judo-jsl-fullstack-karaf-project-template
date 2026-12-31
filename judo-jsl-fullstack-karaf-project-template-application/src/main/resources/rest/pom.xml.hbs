@@ -23,7 +23,7 @@
                 <configuration>
                     <instructions>
                         <Provide-Capability>
-                            osgi.service;effective:=active;objectClass=javax.ws.rs.ext.ExceptionMapper,
+                            osgi.service;effective:=active;objectClass=jakarta.ws.rs.ext.ExceptionMapper,
                             osgi.service;effective:=active;objectClass=org.apache.cxf.interceptor.Interceptor
                         </Provide-Capability>
                     {{# if isGenerateOpenApiAnnotations }}
@@ -146,7 +146,7 @@
             {{# if isGenerateOpenApiAnnotations }}
                 <plugin>
                     <groupId>io.swagger.core.v3</groupId>
-                    <artifactId>swagger-maven-plugin</artifactId>
+                    <artifactId>swagger-maven-plugin-jakarta</artifactId>
                     <version>2.2.19</version>
                     <executions>
                         <execution>
@@ -190,9 +190,9 @@
         </dependency>
 
         <dependency>
-            <groupId>javax.ws.rs</groupId>
-            <artifactId>javax.ws.rs-api</artifactId>
-            <version>2.1.1</version>
+            <groupId>jakarta.ws.rs</groupId>
+            <artifactId>jakarta.ws.rs-api</artifactId>
+            <version>4.0.0</version>
         </dependency>
         
         <dependency>
@@ -227,7 +227,7 @@
 
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
-            <artifactId>swagger-jaxrs2</artifactId>
+            <artifactId>swagger-jaxrs2-jakarta</artifactId>
             <version>2.2.19</version>
         </dependency>
 
