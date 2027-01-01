@@ -4,4 +4,4 @@ Descriptor for the theme's assets zip. It is the only assembly descriptor in the
 
 | File | Purpose |
 | --- | --- |
-| `assembly.xml.hbs` | Assembly with id `assets`, format `zip`, `baseDirectory` `/`. Copies `src/main/resources/themes/**/*` to the zip root, so the theme folder is `keycloak-theme/` inside the zip. |
+| `assembly.xml.hbs` | Assembly with id `assets`, format `zip`, `baseDirectory` `/`. Copies `src/main/resources/themes/**/*` to the zip root, so the zip holds the generated theme folder, whose name ends in `-theme`; it is not `keycloak-theme/`. |

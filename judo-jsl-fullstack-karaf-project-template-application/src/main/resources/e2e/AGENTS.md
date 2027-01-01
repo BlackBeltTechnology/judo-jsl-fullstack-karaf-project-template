@@ -4,7 +4,7 @@ Templates for the generated Playwright end-to-end project: the root POM, its ext
 
 | File | Purpose |
 | --- | --- |
-| `gitignore` | Ignore list for the generated e2e output: `node_modules`, `dist`, `.nodejs`, IDE folders `.idea/` and `*.iml`, `.DS_Store`. |
+| `gitignore` | Ignore list for the generated e2e output: `node_modules`, `dist`, `.nodejs`, IDE entries `.idea/` and `*.iml`, `.DS_Store`. |
 | `pom.xml.extra-dependencies.fragment.hbs` | Comment-only placeholder for extra `<dependencies>` in `pom.xml.hbs`. Users add the same file name to extend it. |
 | `pom.xml.extra-plugin-management.fragment.hbs` | Comment-only placeholder included in `pom.xml.hbs` at the plugin-management extension point. |
 | `pom.xml.extra-plugins.fragment.hbs` | Comment-only placeholder for extra plugins in `pom.xml.hbs`. Contains no plugin definition. |

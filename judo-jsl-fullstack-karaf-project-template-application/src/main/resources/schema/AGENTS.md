@@ -1,6 +1,6 @@
 # AGENTS.md — `judo-jsl-fullstack-karaf-project-template-application/src/main/resources/schema`
 
-Template for the `-schema` module: database schema migration. Its POM builds a CLI bundle and a Docker image (via jib) that carry the `migration/` folder, and an AsciiDoc runbook.
+Template for the `-schema` module: database schema migration. Its POM builds a CLI bundle and a Docker image (via jib) that carry the `migration/` folder. `README.adoc.hbs` is the AsciiDoc runbook.
 
 | File | Purpose |
 | --- | --- |

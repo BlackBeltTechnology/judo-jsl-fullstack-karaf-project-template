@@ -1,6 +1,6 @@
 # AGENTS.md — `judo-jsl-fullstack-karaf-project-template-root/src/main/resources`
 
-Templates of the generated project root. `fullstack-project.yaml` maps each output file to its template and marks copied files with `copy: true`. `pom.xml.*.fragment.hbs` files are partials of `pom.xml.hbs`, except `extra-dependency-management` and `extra-modules`, which no template includes.
+Templates of the generated project root. `fullstack-project.yaml` maps each output file to its template and marks copied files with `copy: true`. `pom.xml.*.fragment.hbs` files are partials of `pom.xml.hbs`, except `extra-dependency-management` and `extra-modules`, which no template in this directory includes.
 
 | File | Purpose |
 | --- | --- |
@@ -17,8 +17,8 @@ Templates of the generated project root. `fullstack-project.yaml` maps each outp
 | `judo.properties.hbs` | Handlebars template of the generated `judo.properties`: `app_name`, `schema_name`, `keycloak_name` and `path_name` from `model.name` (`pathName` for `path_name`); `projectPostfix=-application`; `dbtype=hsqldb`; `runtime=karaf`; ports 5432, 8181 and 8080. |
 | `judo.sh.hbs` | Handlebars template of the generated `judo.sh` runner, about 1,350 lines; read by its declarations only. Commands include `build`, `start`, `generate-root`, `reckless` and `schema-upgrade`. `validate_judo_mvn` exits 22 on an unknown `JUDO_MVN`. `setup_sdkman` pipes `curl` output into `bash`. |
 | `logback-test.xml.hbs` | Logback test configuration with no Handlebars expressions. One console appender with a `%d{HH:mm:ss.SSS}` pattern, root level `info`, and `LevelChangePropagator` with `resetJUL` set to `true`. |
-| `mvnw.cmd.hbs` | Apache Maven Wrapper 3.3.2 batch and PowerShell script with the ASF header. Reads `distributionUrl` and `distributionSha256Sum` from `.mvn/wrapper/maven-wrapper.properties`; `MVNW_REPOURL` overrides the download base. |
-| `mvnw.hbs` | Apache Maven Wrapper 3.3.2 POSIX shell script. Despite the `.hbs` suffix, the file has no Handlebars expressions. Reads env `MVNW_REPOURL`, `MVNW_USERNAME`, `MVNW_PASSWORD`, `MVNW_VERBOSE` and `MVNW_QUIET`. |
+| `mvnw.cmd.hbs` | Apache Maven Wrapper 3.3.2 batch and PowerShell script with the ASF header. Reads `distributionUrl` and `distributionSha256Sum` from `.mvn/wrapper/maven-wrapper.properties`; `MVNW_REPOURL` overrides the download base, but the repo path pattern is swapped between Maven and mvnd, so a normal Maven URL breaks. |
+| `mvnw.hbs` | Apache Maven Wrapper 3.3.2 POSIX shell script. Despite the `.hbs` suffix, the file has no Handlebars expressions. Reads env `MVNW_REPOURL`, `MVNW_USERNAME`, `MVNW_PASSWORD` and `MVNW_VERBOSE`. |
 | `pnpmw.cmd.hbs` | Windows batch pnpm wrapper with `toolchainNodeVersion`, `toolchainPnpmVersion` and `toolchainFrontendPluginVersion` substituted. Installs Node and pnpm through `mvnw.cmd` into `.nodejs\` when missing. Never falls back to a global node or pnpm. Cannot `exec`, so Ctrl-C prompts as for any `.cmd`. |
 | `pnpmw.hbs` | POSIX pnpm wrapper with the same three substitutions. Runs the pinned pnpm CLI on `.nodejs/node/node`. Provisions through `./mvnw` when the pinned Node or pnpm version is missing. Ends with `exec`. |
 | `pom.xml.distribution-management.fragment.hbs` | Placeholder partial for the distribution management element of the root pom. Contains only its comment. |
