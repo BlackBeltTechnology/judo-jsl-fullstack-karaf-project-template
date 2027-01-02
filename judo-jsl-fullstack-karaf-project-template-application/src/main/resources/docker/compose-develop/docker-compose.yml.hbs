@@ -31,7 +31,7 @@ services:
       - "traefik.http.services.app.loadbalancer.server.port=8181"
     environment:
       - EXTRA_JAVA_OPTS=-Xms1024m -Xmx1024m -Dfile.encoding=UTF-8 -Dsun.jnu.encoding=UTF-8
-      - JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=tJ0lt0h9X2WvVydp4SoDIahBdBcctMxlTn6UJ1xTbQYltBF//qPLmyZPU6X02ETnsP/X7G3IDhGttNXISwyi1uJk5haBj3MI88baDxckmOKpAd6Fy93KSZJgPoGuICD0bPYKeXMSSqEKypt4NkY0NiNL2aLVwL3UDCWHsWQsCfk=
+      - JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=${JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET:?is not set, start with judo.sh or set a random secret}
       - JUDO_PLATFORM_KEYCLOAK_DEFAULT_PASSWORD_POLICY=SAME_USERNAME
       - JUDO_PLATFORM_LOG_SMTP_SERVER=true
       - JUDO_PLATFORM_FILESTORE=rdbms
