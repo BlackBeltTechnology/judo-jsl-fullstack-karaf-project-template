@@ -275,7 +275,7 @@
                             <templateParameters>
                                 <mavenVersion>3.9.11</mavenVersion>
                                 <mavenRepoUrl>https://nexus.example/maven2</mavenRepoUrl>
-                                <sdkmanJava>21.0.8-tem</sdkmanJava>
+                                <sdkmanJava>25.0.1-tem</sdkmanJava>
                                 <sdkmanMvnd>1.0.3</sdkmanMvnd>
                                 <nodeVersion>22.14.0</nodeVersion>
                                 <pnpmVersion>9.15.9</pnpmVersion>
@@ -332,7 +332,7 @@
 
                                 <mavenVersion>3.9.11</mavenVersion>
                                 <mavenRepoUrl>https://nexus.example/maven2</mavenRepoUrl>
-                                <sdkmanJava>21.0.8-tem</sdkmanJava>
+                                <sdkmanJava>25.0.1-tem</sdkmanJava>
                                 <sdkmanMvnd>1.0.3</sdkmanMvnd>
                                 <nodeVersion>22.14.0</nodeVersion>
                                 <pnpmVersion>9.15.9</pnpmVersion>

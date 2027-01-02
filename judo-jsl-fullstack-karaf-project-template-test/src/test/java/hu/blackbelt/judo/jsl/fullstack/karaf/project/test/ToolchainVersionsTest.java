@@ -115,6 +115,22 @@ class ToolchainVersionsTest {
         assertFalse(pnpmw.contains(".nodejs/e2e"), "pnpmw leaves .nodejs/e2e to the e2e module");
     }
 
+    // JNG-6592: the base images of all Docker images have the Java version of .sdkmanrc
+    @Test
+    void dockerImagesFollowSdkmanJava() {
+        assertJavaImages("root", "21");
+        assertJavaImages("variants/toolchain", "25");
+    }
+
+    private static void assertJavaImages(String tree, String major) {
+        Path root = GeneratedTrees.tree(tree);
+        assertTrue(GeneratedTrees.read(root.resolve(".sdkmanrc")).startsWith("java=" + major + "."), tree + "/.sdkmanrc");
+        String image = "azul/zulu-openjdk-debian:" + major + "-latest";
+        Path app = root.resolve("application");
+        assertEquals(List.of(image, image, image), Poms.texts(Poms.parse(app.resolve("docker/pom.xml")), "//from/image"), tree);
+        assertEquals(List.of(image), Poms.texts(Poms.parse(app.resolve("schema/pom.xml")), "//from/image"), tree);
+    }
+
     /** One plugin version literal across all generated poms of the tree (no module keeps its own). */
     @Test
     void oneFrontendPluginVersion() {

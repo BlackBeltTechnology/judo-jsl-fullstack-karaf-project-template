@@ -79,6 +79,8 @@ A ThreadLocal-based context manager that stores and retrieves template generatio
 - `shouldGenerateDockerModule()`, `shouldGenerateKarafModule()`, `shouldGenerateLauncherModule()`
 - `shouldGenerateInterceptorModule()`, `shouldGenerateSchemaModule()`, `shouldGenerateKeycloakTheme()`
 
+The Java version of a generated project comes from the optional template parameter `sdkmanJava` (default `21.0.7-zulu`). It is the `java` pin of the generated `.sdkmanrc`, and its major version selects the base image of the Docker images. Java 21 and 25 are supported, for example `25.0.1-zulu`; any other major version fails the generation.
+
 ## Usage Example
 
 Add this to your project's `pom.xml` to generate a complete project skeleton:

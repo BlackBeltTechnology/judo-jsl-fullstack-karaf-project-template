@@ -3,7 +3,7 @@
 > A Maven-based project template generator that produces complete fullstack applications for the JUDO platform, using Handlebars templates to generate modular project structures targeting Apache Karaf as the OSGi runtime.
 
 Key facts:
-- Java 21, Maven 3.9.4+ with Maven Wrapper
+- Java 21 bytecode, built with JDK 21 or 25 (CI: 25), Maven 3.9.4+ with Maven Wrapper
 - 4 modules: common (helpers), root (root templates), application (module templates), test
 - Handlebars template engine (.hbs files) driven by YAML manifests
 - 16+ boolean flags control conditional module generation (model, SDK, REST, frontend, Docker, Karaf, etc.)
