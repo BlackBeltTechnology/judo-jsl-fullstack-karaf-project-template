@@ -4,7 +4,9 @@ import hu.blackbelt.judo.generator.commons.StaticMethodValueResolver;
 import hu.blackbelt.judo.generator.commons.ThreadLocalContextHolder;
 import hu.blackbelt.judo.generator.commons.annotations.ContextAccessor;
 import hu.blackbelt.judo.generator.commons.annotations.TemplateHelper;
+import lombok.extern.java.Log;
 
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -14,6 +16,7 @@ import java.util.Map;
  */
 @TemplateHelper
 @ContextAccessor
+@Log
 public class StoredVariableHelper extends StaticMethodValueResolver {
     public static final String GENERATE_MODEL_MODULE = "generateModelModule";
     public static final String GENERATE_SDK_MODULE = "generateSdkModule";
@@ -50,6 +53,8 @@ public class StoredVariableHelper extends StaticMethodValueResolver {
     public static final String DEFAULT_PNPM_VERSION = "10.15.0";
     public static final String DEFAULT_FRONTEND_PLUGIN_VERSION = "1.12.1";
     public static final String DEFAULT_SDKMAN_JAVA = "21.0.7-zulu";
+    /** Java major versions a generated project can use (JNG-6592). */
+    static final List<String> SUPPORTED_JAVA_MAJOR_VERSIONS = List.of("21", "25");
     public static final String DEFAULT_SDKMAN_MVND = "1.0.2";
 
     public static void bindContext(Map<String, ?> context) {
@@ -216,9 +221,30 @@ public class StoredVariableHelper extends StaticMethodValueResolver {
         return DEFAULT_FRONTEND_PLUGIN_VERSION;
     }
 
-    /** JDK pinned in {@code .sdkmanrc}: {@code sdkmanJava}, default {@value #DEFAULT_SDKMAN_JAVA}. */
+    /**
+     * JDK pinned in {@code .sdkmanrc}: {@code sdkmanJava}, default {@value #DEFAULT_SDKMAN_JAVA}. The message of an
+     * unsupported major version is logged first, because the engine rethrows a failed template expression without its
+     * cause.
+     */
     public static synchronized String toolchainSdkmanJava() {
-        return parameterOrDefault(SDKMAN_JAVA, DEFAULT_SDKMAN_JAVA);
+        String version = parameterOrDefault(SDKMAN_JAVA, DEFAULT_SDKMAN_JAVA);
+        if (!SUPPORTED_JAVA_MAJOR_VERSIONS.contains(javaMajorVersion(version))) {
+            String problem = "Invalid " + SDKMAN_JAVA + ": '" + version + "' (supported Java versions: "
+                    + String.join(", ", SUPPORTED_JAVA_MAJOR_VERSIONS) + ")";
+            log.severe(problem);
+            throw new IllegalArgumentException(problem);
+        }
+        return version;
+    }
+
+    /** Java major version of {@link #toolchainSdkmanJava()}, for the tags of the Docker base images. */
+    public static synchronized String toolchainJavaMajorVersion() {
+        return javaMajorVersion(toolchainSdkmanJava());
+    }
+
+    /** {@code 25} of {@code 25.0.1-tem} and of {@code 25-open}. */
+    private static String javaMajorVersion(String version) {
+        return version.split("[.-]", 2)[0];
     }
 
     /** mvnd pinned in {@code .sdkmanrc}: {@code sdkmanMvnd}, default {@value #DEFAULT_SDKMAN_MVND}. */
