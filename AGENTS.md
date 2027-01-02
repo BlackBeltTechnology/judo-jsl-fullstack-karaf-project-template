@@ -40,7 +40,7 @@ depending on what the consuming POM asked for.
 **Artifact:** `judo-jsl-fullstack-karaf-project-template-parent`
 (version `${revision}` = `2.0.0-SNAPSHOT`) · **OSGi export package:**
 `hu.blackbelt.judo.jsl.fullstack.project.archetype` ·
-**License:** EPL-2.0 or GPL-2.0 WITH Classpath-exception-2.0 · **Java:** 21 ·
+**License:** EPL-2.0 or GPL-2.0 WITH Classpath-exception-2.0 · **Java:** 21 bytecode ·
 **Build:** Maven 3.9.4+ with wrapper.
 
 ## Reactor map
@@ -96,7 +96,7 @@ mvn clean test -pl judo-jsl-fullstack-karaf-project-template-test -Dtest=ClassNa
 
 ## Technology stack
 
-- **Java 21** — compiler source and target
+- **Java 21** bytecode — `<release>21</release>` of `maven-compiler-plugin`; CI builds on JDK 25
 - **Handlebars 4.1.2** (`com.github.jknack:handlebars`) — template engine for the `.hbs` files
 - **`judo-generator-commons`** — `StaticMethodValueResolver`, `@TemplateHelper`, `@ContextAccessor`, `ThreadLocalContextHolder`
 - **`hu.blackbelt.judo.meta.jsl.model`** — the JSL metamodel (`ModelDeclaration`, `TransferDeclaration`)
@@ -108,7 +108,7 @@ mvn clean test -pl judo-jsl-fullstack-karaf-project-template-test -Dtest=ClassNa
 - Maven 3.9.4+ with wrapper (`mvnw` / `mvnw.cmd`)
 - Apache Felix `maven-bundle-plugin` 5.1.9 — OSGi bundle packaging
 - `flatten-maven-plugin` 1.5.0 — CI-friendly `${revision}` versioning
-- Maven Surefire 3.5.1 — test execution with JDK 21 module opens
+- Maven Surefire 3.5.1 — test execution with JDK module opens
 - JaCoCo 0.8.16 · SonarQube (`sonar-maven-plugin` 3.9.1.2184)
 - Lombok Maven Plugin 1.18.20.0 — delombok for Javadoc generation
 
@@ -121,7 +121,7 @@ mvn clean test -pl judo-jsl-fullstack-karaf-project-template-test -Dtest=ClassNa
 - Flag interdependencies are real constraints: `shouldGenerateSingleActorApplication()` throws `IllegalArgumentException` when combined with `generateWebrootModule`.
 - Template parameters arrive through the consuming project's `judo-jsl-generator-maven-plugin` `<templateParameters>` configuration — almost all are mandatory.
 - `judo-version-updater-maven-plugin` drives automated dependency version updates across the JUDO ecosystem.
-- Build infrastructure: `.mvn/jvm.config` sets `-Xms1024m -Xmx2048m` plus JDK 21 module opens; `.mvn/extensions.xml` adds `wagon-file` and `wagon-webdav-jackrabbit`; the repo-root `logback-test.xml` configures test logging (console appender, INFO).
+- Build infrastructure: `.mvn/jvm.config` sets `-Xms1024m -Xmx2048m` plus JDK module opens; `.mvn/extensions.xml` adds `wagon-file` and `wagon-webdav-jackrabbit`; the repo-root `logback-test.xml` configures test logging (console appender, INFO).
 - [README.md](README.md) — usage guide with architecture diagram and example POM.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — development setup and submission guidelines.
 - [.github/CIFLOW.md](.github/CIFLOW.md) — CI/CD pipeline documentation with flow diagrams.
@@ -130,7 +130,7 @@ mvn clean test -pl judo-jsl-fullstack-karaf-project-template-test -Dtest=ClassNa
 
 ## Development environment
 
-**Required:** Java 21 JDK · Maven 3.9.4+ (or `./mvnw`) · Docker (for the
+**Required:** Java 21 or 25 JDK (CI: 25) · Maven 3.9.4+ (or `./mvnw`) · Docker (for the
 generated project's development features).
 
 **JVM flags for tests** (configured in surefire):

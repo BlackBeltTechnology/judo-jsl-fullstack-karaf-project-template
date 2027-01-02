@@ -24,9 +24,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Shared toolchain defaults and parameters of {@link StoredVariableHelper} (change project-local-toolchain, master
@@ -74,5 +76,27 @@ class ToolchainHelperTest {
         bind("nodeVersion", "  ", "mavenRepoUrl", "");
         assertEquals("24.13.1", StoredVariableHelper.toolchainNodeVersion(), "blank = unset");
         assertEquals("https://repo.maven.apache.org/maven2", StoredVariableHelper.toolchainMavenRepoUrl());
+    }
+
+    // JNG-6592: the Docker images follow the major version of sdkmanJava, 21 or 25
+    @Test
+    void javaMajorVersionFollowsSdkmanJava() {
+        bind();
+        assertEquals("21", StoredVariableHelper.toolchainJavaMajorVersion());
+        for (String version : List.of("25.0.1-zulu", "25.0.1-tem", "25-open", " 25.0.1-zulu ")) {
+            bind("sdkmanJava", version);
+            assertEquals("25", StoredVariableHelper.toolchainJavaMajorVersion(), version);
+            assertEquals(version.trim(), StoredVariableHelper.toolchainSdkmanJava());
+        }
+    }
+
+    @Test
+    void unsupportedJavaIsRejected() {
+        for (String version : List.of("17.0.12-zulu", "24.0.2-tem", "26-open", "210.0.1-zulu", "zulu-21")) {
+            bind("sdkmanJava", version);
+            String message = "Invalid sdkmanJava: '" + version + "' (supported Java versions: 21, 25)";
+            assertEquals(message, assertThrows(IllegalArgumentException.class, StoredVariableHelper::toolchainSdkmanJava).getMessage());
+            assertEquals(message, assertThrows(IllegalArgumentException.class, StoredVariableHelper::toolchainJavaMajorVersion).getMessage());
+        }
     }
 }

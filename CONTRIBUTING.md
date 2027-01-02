@@ -4,7 +4,7 @@
 
 Your development environment must comply with the requirements in the parent project's [CONTRIBUTING guide](https://github.com/BlackBeltTechnology/judo-community/blob/develop/CONTRIBUTING.adoc). Key requirements:
 
-- **Java 21** JDK
+- **Java 21 or 25** JDK (CI uses 25, the bytecode level is 21)
 - **Maven 3.9.4+** (or use the included Maven wrapper: `./mvnw`)
 - **Docker** (for generated project development features)
 
