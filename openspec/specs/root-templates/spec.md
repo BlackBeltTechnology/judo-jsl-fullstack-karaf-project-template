@@ -64,3 +64,22 @@ All templates SHALL correctly interpolate template parameters (groupId, artifact
 - **GIVEN** the `fullstack-project.yaml` manifest
 - **WHEN** compared to the actual `.hbs` files in `src/main/resources/`
 - **THEN** every `.hbs` file has a corresponding entry in the manifest
+
+### Requirement: No fixed identifier signer secret
+
+Generated files SHALL NOT contain a value for `JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET`. `judo.sh` SHALL provide it when it starts the application or a docker compose environment.
+
+#### Scenario: First start
+- **GIVEN** no secret in the environment and in `judo-karaf.env`
+- **WHEN** `judo.sh` starts the application
+- **THEN** a random secret SHALL be created in `.judo-signer.env`, which is in `.gitignore`
+- **AND** later starts SHALL use the same secret
+
+#### Scenario: Project with its own secret
+- **GIVEN** a secret in the environment or in `judo-karaf.env`
+- **WHEN** `judo.sh` starts the application
+- **THEN** that secret SHALL be used and `.judo-signer.env` SHALL NOT be created
+
+#### Scenario: Compose without judo.sh
+- **WHEN** a generated compose file is started without the variable
+- **THEN** docker compose SHALL stop with a message that names the variable

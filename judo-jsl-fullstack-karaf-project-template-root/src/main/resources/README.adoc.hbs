@@ -79,6 +79,20 @@ The commands can be chained:
 ----
 
 
+==== Identifier signer secret
+
+The application signs the identifiers of the records that it sends to the browser. The first start creates a random secret for this
+in `.judo-signer.env`. The file is in `.gitignore`: do not commit it, and do not use it on a server.
+
+Every deployed application needs a random secret of its own in `JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET`, for example from:
+
+[source]
+----
+head -c 128 /dev/urandom | base64 | tr -d '\n'
+----
+
+When the secret changes, open pages and bookmarks of single records have to be opened again.
+
 === Stop the application
 After start or reckless, karaf is not terminated automatically. To stop type:
 
