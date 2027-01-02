@@ -57,6 +57,9 @@ app.*.map.json
 # Karaf runtime
 .karaf
 
+# Random identifier signer secret of this checkout, created by ./judo.sh
+.judo-signer.env
+
 # Maven
 .flattened-pom.xml
 
