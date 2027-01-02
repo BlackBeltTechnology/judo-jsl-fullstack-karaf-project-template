@@ -79,6 +79,7 @@ Generated files SHALL NOT contain a value for `JUDO_PLATFORM_IDENTIFIER_SIGNER_S
 - **GIVEN** a secret in the environment or in `judo-karaf.env`
 - **WHEN** `judo.sh` starts the application
 - **THEN** that secret SHALL be used and `.judo-signer.env` SHALL NOT be created
+- **AND** `judo-karaf.env` SHALL have priority over the environment
 
 #### Scenario: Compose without judo.sh
 - **WHEN** a generated compose file is started without the variable

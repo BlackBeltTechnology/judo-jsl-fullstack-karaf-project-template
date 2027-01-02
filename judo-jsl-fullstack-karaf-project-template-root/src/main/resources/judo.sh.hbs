@@ -758,17 +758,18 @@ remove_docker_network () {
 }
 
 
-# Exports the secret that signs the record identifiers. It comes from the environment, from judo-karaf.env or from
+# Exports the secret that signs the record identifiers. It comes from judo-karaf.env, from the environment or from
 # .judo-signer.env, in this order. The last one gets a random secret on the first start; it is in .gitignore, never commit it.
 load_signer_secret () {
     local secret_file="${MODEL_DIR}/.judo-signer.env"
-    if [ -z "$JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET" ] && [ -f "${MODEL_DIR}/judo-karaf.env" ]; then
+    if [ -f "${MODEL_DIR}/judo-karaf.env" ]; then
+        # like every other setting in judo-karaf.env, it has priority over the environment
         JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=$(source "${MODEL_DIR}/judo-karaf.env"; echo "$JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET")
     fi
     if [ -z "$JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET" ]; then
         if [ ! -s "$secret_file" ]; then
             echo "Creating a random identifier signer secret in $secret_file"
-            ( umask 077; echo "JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=$(head -c 128 /dev/urandom | base64 | tr -d '\r\n')" > "$secret_file" ) || exit 1
+            ( umask 077; rm -f "$secret_file"; echo "JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=$(head -c 128 /dev/urandom | base64 | tr -d '\r\n')" > "$secret_file" ) || exit 1
         fi
         source "$secret_file"
     fi

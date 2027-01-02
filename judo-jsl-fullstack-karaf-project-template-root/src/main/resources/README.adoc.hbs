@@ -91,6 +91,8 @@ Every deployed application needs a random secret of its own in `JUDO_PLATFORM_ID
 head -c 128 /dev/urandom | base64 | tr -d '\n'
 ----
 
+A value in `judo-karaf.env` has priority over the environment, so remove it there when you set the variable.
+
 When the secret changes, open pages and bookmarks of single records have to be opened again.
 
 === Stop the application

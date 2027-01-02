@@ -22,6 +22,8 @@ package hu.blackbelt.judo.jsl.fullstack.karaf.project.test;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
@@ -59,6 +61,7 @@ class SignerSecretTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void firstStartCreatesARandomSecretAndLaterStartsKeepIt() throws Exception {
         String first = secret(project, null);
         assertEquals(128, java.util.Base64.getDecoder().decode(first).length);
@@ -70,20 +73,24 @@ class SignerSecretTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void valueOfJudoKarafEnvIsKept() throws Exception {
         Files.writeString(project.resolve("judo-karaf.env"), VARIABLE + "=ofTheProject==\n");
         assertEquals("ofTheProject==", secret(project, null));
+        assertEquals("ofTheProject==", secret(project, "ofTheEnvironment=="), "like every other setting of judo-karaf.env");
         assertFalse(Files.exists(secretFile(project)));
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void valueOfTheEnvironmentIsKept() throws Exception {
-        Files.writeString(project.resolve("judo-karaf.env"), VARIABLE + "=ofTheProject==\n");
+        Files.writeString(project.resolve("judo-karaf.env"), "JUDO_PLATFORM_FILESTORE=rdbms\n");
         assertEquals("ofTheEnvironment==", secret(project, "ofTheEnvironment=="));
         assertFalse(Files.exists(secretFile(project)));
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
     void fileWithoutSecretStopsTheStart() throws Exception {
         Files.writeString(secretFile(project), "# empty\n");
         Process process = start(project, null);
@@ -93,10 +100,28 @@ class SignerSecretTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void emptySecretFileIsReplacedByAPrivateOne() throws Exception {
+        Files.createFile(secretFile(project));
+        Files.setPosixFilePermissions(secretFile(project), PosixFilePermissions.fromString("rw-r--r--"));
+        secret(project, null);
+        assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(secretFile(project))));
+    }
+
+    @Test
     void secretIsLoadedBeforeTheStart() {
         String judoSh = GeneratedTrees.read(GeneratedTrees.root().resolve("judo.sh"));
-        assertEquals(2, judoSh.lines().filter(line -> line.equals("    load_signer_secret")).count(),
-                "start of the application and start of docker compose");
+        assertOrder(String.join("\n", JudoShContractTest.function(judoSh, "start_karaf")), "source ${MODEL_DIR}/judo-karaf.env", "load_signer_secret", "tar xzf");
+        assertOrder(String.join("\n", JudoShContractTest.function(judoSh, "start_compose")), "load_signer_secret", "docker compose -f");
+    }
+
+    private static void assertOrder(String function, String... parts) {
+        int position = -1;
+        for (String part : parts) {
+            int next = function.indexOf(part, position + 1);
+            assertTrue(next > position, part + " in this order in\n" + function);
+            position = next;
+        }
     }
 
     @Test
