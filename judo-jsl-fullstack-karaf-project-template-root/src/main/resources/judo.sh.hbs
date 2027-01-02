@@ -627,6 +627,7 @@ start_karaf () {
         local variables_export=$(cut -d= -f1 ${MODEL_DIR}/judo-karaf.env)
         export ${variables_export}
     fi
+    load_signer_secret
 
     rm -rf $KARAF_DIR && \
     mkdir $KARAF_DIR && \
@@ -757,6 +758,28 @@ remove_docker_network () {
 }
 
 
+# Exports the secret that signs the record identifiers. It comes from judo-karaf.env, from the environment or from
+# .judo-signer.env, in this order. The last one gets a random secret on the first start; it is in .gitignore, never commit it.
+load_signer_secret () {
+    local secret_file="${MODEL_DIR}/.judo-signer.env"
+    if [ -f "${MODEL_DIR}/judo-karaf.env" ]; then
+        # like every other setting in judo-karaf.env, it has priority over the environment
+        JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=$(source "${MODEL_DIR}/judo-karaf.env"; echo "$JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET")
+    fi
+    if [ -z "$JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET" ]; then
+        if [ ! -s "$secret_file" ]; then
+            echo "Creating a random identifier signer secret in $secret_file"
+            ( umask 077; rm -f "$secret_file"; echo "JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=$(head -c 128 /dev/urandom | base64 | tr -d '\r\n')" > "$secret_file" ) || exit 1
+        fi
+        source "$secret_file"
+    fi
+    if [ -z "$JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET" ]; then
+        echo "No JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET in $secret_file. Delete the file to get a new secret." >&2
+        exit 1
+    fi
+    export JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET
+}
+
 # Args:
 # 1 - compsose env
 start_compose () {
@@ -786,6 +809,7 @@ Access in PROD mode:
     create_docker_volume ${app_name}_postgresql_data
     create_docker_volume ${app_name}_filestore
     load_application_image
+    load_signer_secret
     docker compose -f ${APP_DIR}/docker/${compose_env}/docker-compose.yml up || exit
 }
 
@@ -794,7 +818,9 @@ Access in PROD mode:
 stop_compose () {
     local compose_env=$1
     export EXTERNAL_IP_DASH=$(get_dashed_ip)
-    docker compose -f ${APP_DIR}/docker/${compose_env}/docker-compose.yml down --volumes || exit
+    # the compose file requires the secret, but stopping does not use it
+    JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET=${JUDO_PLATFORM_IDENTIFIER_SIGNER_SECRET:-unused} \
+        docker compose -f ${APP_DIR}/docker/${compose_env}/docker-compose.yml down --volumes || exit
 }
 
 # Args:
